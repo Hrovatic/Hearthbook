@@ -565,14 +565,14 @@ function pSkills(c,d){
   const lores=(c.lores||[]).map((l,i)=>'<div class="rowx" style="grid-template-columns:1fr auto">'+fld('Lore name',inp('lores.'+i,l,{r:0}))+'<button class="btn sm danger" data-act="del-lore" data-i="'+i+'">Remove</button></div>').join('');
   const inc=d.incLevels.filter(l=>l<=d.lvl).map(l=>{const i=d.incInfo[l];return '<div class="row"><b>Level '+l+'</b>'+sel('inc.'+l,[['','Choose a skill…']].concat(names.map(s=>[s,s])),(c.inc||{})[l]||'')+
     '<span class="'+(i&&!i.ok?'muted':'')+'">'+(i?'→ '+RK[i.rank]+(i.ok?'':' (not allowed yet)'):'')+'</span></div>';}).join('');
-  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+(s.fx?' <small>('+sga(s.fx)+' bonus)</small>':'')+'</td></tr>').join('');
+  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+(s.fx?' <small>('+sga(s.fx)+' bonus)</small>':'')+(s.cp?' <small>('+s.cp+' condition)</small>':'')+'</td><td><button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+esc(s.n)+'" data-b="'+s.mod+'" aria-label="Roll '+esc(s.n)+'">Roll</button></td></tr>').join('');
   return warns(d,'skills')+'<section class="card"><h2>Trained skills</h2><div class="note">'+cls.fixed.length+' from class ('+(cls.fixed.join(', ')||'none')+'), 1 from background'+(c.bgLore?' plus its Lore':'')+
     ', and <b>'+d.freeN+'</b> free picks: '+cls.sk+' from class plus your Intelligence modifier'+(d.m.int>d.m1.int?', plus '+(d.m.int-d.m1.int)+' for later Intelligence boosts':'')+'.</div>'+
     '<div class="grid">'+fr.join('')+cp.join('')+'</div>'+
     '<h3>Extra Lore skills you may pick</h3>'+lores+'<button class="btn sm" data-act="add-lore">Add a Lore</button></section>'+
     '<section class="card"><h2>Skill increases</h2>'+(inc||'<p class="muted">Skill increases start at level '+(cls.lv.ski[0]||3)+'.</p>')+
     '<div class="note">Expert needs level 3, master level 7, legendary level 15. Bonuses from feats and invested items are included (see Defenses on the Hero tab).</div></section>'+
-    '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th></tr>'+rows+'</table></div></section>';}
+    '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th><th></th></tr>'+rows+'</table></div></section>';}
 
 function featRow(c,d,s){const id=(c.featIds||{})[s.k];const f=id&&DATA.feats?DATA.feats.feats.find(x=>x.id===id&&x.n===(c.feats||{})[s.k]):null;
   return '<div class="slot"><div><span class="tag">'+s.t+'</span><br><b>Level '+s.l+'</b></div><div class="nm">'+inp('feats.'+s.k,(c.feats||{})[s.k]||'',{ph:'Choose, or type a name'})+(f?descBlock(f.d,f.n):'')+'</div>'+
@@ -619,6 +619,7 @@ function pDefenses(c,d){
   return '<section class="card"><h2>Defenses</h2><div class="stats">'+
     '<div class="stat"><b>'+d.hp+'</b><span>Hit points</span></div><div class="stat"><b>'+d.ac+'</b><span>Armor Class</span></div>'+
     cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div>'+
+    '<div class="toolbar" style="margin-top:8px"><span class="tag">Roll</span>'+[['Fortitude',d.fort],['Reflex',d.ref],['Will',d.will],['Perception',d.per],['Initiative',d.init]].map(x=>'<button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+x[0]+'" data-b="'+x[1]+'">'+x[0]+'</button>').join('')+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><span class="pill">Initiative '+sgn(d.init)+'</span><span class="muted"><small>Perception based</small></span></div>'+
     '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
     '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details>'+fxCard(c,d)+'</section>';}
@@ -661,6 +662,8 @@ function spellDesc(s){const bits=[s.cast&&('Cast '+s.cast),s.rng&&('Range '+s.rn
 /* ================= dice, roll log ================= */
 const LOG=[];let GF='',COMPERR='';
 const rnd=s=>1+Math.floor(Math.random()*s);
+let RMODE='normal';
+function d20(){const a=rnd(20);if(RMODE==='normal')return {r:a,t:''};const b=rnd(20);const r=RMODE==='fortune'?Math.max(a,b):Math.min(a,b);return {r,t:' <small>('+(RMODE==='fortune'?'fortune':'misfortune')+': '+a+' and '+b+')</small>'};}
 function rollDamage(expr,crit){
   const segs=String(expr||'').split(/\bplus\b/i).map(x=>x.trim()).filter(Boolean);if(!segs.length)return null;
   let total=0;const parts=[];
@@ -669,11 +672,12 @@ function rollDamage(expr,crit){
     const lab=seg.replace(re,'').replace(/\s+/g,' ').trim();if(crit)sum*=2;total+=sum;parts.push(sum+(lab?' '+lab:''));});
   return {total,text:parts.join(' + ')};}
 const logInner=()=>LOG.length?LOG.map(l=>'<div class="lg-row"><b>'+esc(l.who)+'</b> '+l.html+'</div>').join(''):'<p class="muted" style="margin:0">Rolls appear here. They stay on this page and are not shared.</p>';
-const logCard=()=>'<section class="card"><h2>Roll log</h2><div id="rolllog">'+logInner()+'</div></section>';
+const logCard=()=>'<section class="card"><h2>Roll log</h2><div class="toolbar" style="margin-bottom:8px"><select id="rmode" aria-label="Roll mode" style="width:auto"><option value="normal"'+(RMODE==='normal'?' selected':'')+'>Normal d20</option><option value="fortune"'+(RMODE==='fortune'?' selected':'')+'>Fortune (roll twice, keep higher)</option><option value="misfortune"'+(RMODE==='misfortune'?' selected':'')+'>Misfortune (roll twice, keep lower)</option></select>'+
+  '<input id="rexpr" placeholder="2d6+3 or d20+7" style="width:150px" aria-label="Dice expression"><button class="btn sm" data-act="roll-expr">Roll</button><button class="btn sm" data-act="roll-flat" data-dc="5">Flat check DC 5</button><button class="btn sm" data-act="roll-flat" data-dc="11">DC 11</button><button class="btn sm" data-act="roll-flat" data-dc="15">DC 15</button></div><div id="rolllog">'+logInner()+'</div></section>';
 function logRoll(who,html){LOG.unshift({who:who||'Roll',html});if(LOG.length>12)LOG.pop();const el=$('#rolllog');if(el)el.innerHTML=logInner();toast((who||'Roll')+': '+html.replace(/<[^>]+>/g,''));}
-function doCheck(name,bonus,label){const r=rnd(20),tot=r+bonus;logRoll(name,esc(label)+' d20 ('+r+') '+sg(bonus)+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
-function doStrike(name,bonus,step,agile){const pen=step*(agile?4:5),r=rnd(20),tot=r+bonus-pen;
-  logRoll(name,'attack d20 ('+r+') '+sg(bonus-pen)+(pen?' <small>(MAP '+(-pen)+')</small>':'')+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
+function doCheck(name,bonus,label){const q=d20(),r=q.r,tot=r+bonus;logRoll(name,esc(label)+' d20 ('+r+')'+q.t+' '+sg(bonus)+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
+function doStrike(name,bonus,step,agile){const pen=step*(agile?4:5),q=d20(),r=q.r,tot=r+bonus-pen;
+  logRoll(name,'attack d20 ('+r+')'+q.t+' '+sg(bonus-pen)+(pen?' <small>(MAP '+(-pen)+')</small>':'')+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
 function doDamage(name,expr,crit){const x=rollDamage(expr,crit);if(!x){toast('No damage to roll. Enter something like 1d8+3 slashing.');return;}
   logRoll(name,(crit?'critical ':'')+'damage <b>'+x.total+'</b> <small>('+esc(x.text)+')</small>');}
 const costKey=a=>String(a==null?'1':a);
@@ -849,7 +853,7 @@ function pPlay(c,d){
     '<label class="f"><span>Left</span>'+inp('play.uses.'+i+'.cur',u.cur,{type:'number',n:1,min:0,r:1})+'</label><label class="f"><span>Max</span>'+inp('play.uses.'+i+'.max',u.max,{type:'number',n:1,min:0,r:1})+'</label>'+
     '<label class="f"><span>Resets</span>'+sel('play.uses.'+i+'.per',[['day','each day'],['enc','each encounter'],['none','never']],u.per||'day')+'</label><button class="btn sm danger" data-act="play-udel" data-i="'+i+'">Remove</button></div>').join('');
   const cond=d.condAny?'<div class="note">Active penalties: '+['frightened','sickened','clumsy','enfeebled','stupefied','drained'].filter(k=>condV(P,k)).map(k=>k+' '+condV(P,k)).join(', ')+' are applied to AC, saves, Perception, skills, attacks and DCs (only the worst status penalty counts on any one roll). Drained '+(d.drained?'also lowers your maximum HP by '+d.drained*d.lvl+'. ':'')+'Other conditions are only tracked, not applied.</div>':'';
-  return '<section class="card"><h2>Hit points</h2><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+mx+(Number(P.tmp)?' <span class="pill">+'+P.tmp+' temp</span>':'')+'</div></div>'+
+  return logCard()+'<section class="card"><h2>Hit points</h2><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+mx+(Number(P.tmp)?' <span class="pill">+'+P.tmp+' temp</span>':'')+'</div></div>'+
     '<div class="toolbar" style="margin-top:8px"><input id="plAmt" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="play-dmg">Damage</button><button class="btn sm" data-act="play-heal">Heal</button><button class="btn sm" data-act="play-temp">Set temp HP</button><button class="btn sm" data-act="play-full">Full HP</button></div>'+
     '<h3>Death and dying</h3><div class="stps">'+stp('dying','Dying')+stp('wounded','Wounded')+stp('doomed','Doomed')+stp('drained','Drained')+'</div>'+
     '<p class="muted"><small>Going to 0 HP sets Dying to 1 plus your Wounded value (you lose the dying condition by being healed above 0 HP, which raises Wounded by 1). A critical hit that drops you adds one more Dying: use +.</small></p>'+
@@ -1184,6 +1188,7 @@ function importData(txt){
     arr.forEach(x=>{if(x&&typeof x==='object'&&x.name!==undefined){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;n++;}});
     save();renderAll();say(n?'Imported '+n+' character(s).':'Nothing to import.');}
   catch(e){say('That is not valid JSON.');}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='rmode')RMODE=e.target.value;});
 $('#pk').addEventListener('input',e=>{if(e.target.id==='pkq'&&PK){PK.q=e.target.value;PK.show=40;pkRender();}});
 $('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;if(k==='ck')$('#pkc').innerHTML=pkControls();pkRender();});
 $('#pk').addEventListener('click',e=>{
@@ -1284,6 +1289,8 @@ document.addEventListener('click',e=>{
     const ex=q.conds.find(y=>y.id===cd.id);if(ex){if(ex.v!=null)ex.v++;}else q.conds.push({id:cd.id,n:cd.n,v:cd.v?1:null});}
   else if(act==='pet-cond'){const q=c.pets[i],j=parseInt(b.dataset.j,10),x=q.conds[j];x.v+=Number(b.dataset.d);if(x.v<1)q.conds.splice(j,1);}
   else if(act==='pet-cond-del'){c.pets[i].conds.splice(parseInt(b.dataset.j,10),1);}
+  else if(act==='roll-expr'){const e=($('#rexpr')||{}).value||'';const m=/^\s*(\d*)d(\d+)\s*([+-]\s*\d+)?\s*$/i.exec(e);if(!m){toast('Try something like 2d6+3 or d20+7.');return;}const n=Number(m[1]||1),f=Number(m[2]),k=Number((m[3]||'0').replace(/\s/g,''));if(n>50||f>1000){toast('That is too many dice.');return;}let t=0;const ds=[];for(let q=0;q<n;q++){const r=rnd(f);ds.push(r);t+=r;}logRoll('Dice',esc(e.trim())+': ['+ds.join(', ')+']'+(k?' '+sg(k):'')+' = <b>'+(t+k)+'</b>');return;}
+  else if(act==='roll-flat'){const q=rnd(20),dc=Number(b.dataset.dc);logRoll('Flat check','DC '+dc+': d20 ('+q+') = <b>'+(q>=dc?'success':'failure')+'</b>');return;}
   else if(act==='roll-atk'){doStrike(b.dataset.n,Number(b.dataset.b)||0,Number(b.dataset.m)||0,b.dataset.ag==='1');return;}
   else if(act==='roll-dmg'){doDamage(b.dataset.n,b.dataset.dmg,b.dataset.crit==='1');return;}
   else if(act==='roll-chk'){doCheck(b.dataset.n,Number(b.dataset.b)||0,b.dataset.l);return;}
