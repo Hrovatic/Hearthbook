@@ -769,6 +769,7 @@ function pGear(c,d){
   return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
      fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+'</div>'+
      '<div class="sum"><span class="pill">'+esc(ar.cat||'unarmored')+'</span>'+(Number(ar.bonus)?'<span class="pill">+'+Number(ar.bonus)+' AC</span>':'')+(ar.dexCap!==''&&ar.dexCap!=null?'<span class="pill">Dex cap +'+esc(ar.dexCap)+'</span>':'')+(Number(ar.chk)?'<span class="pill">check '+esc(ar.chk)+'</span>':'')+(Number(ar.spd)?'<span class="pill">speed '+esc(ar.spd)+'</span>':'')+(c.shield.n?'<span class="pill">shield +'+esc(c.shield.bonus)+' AC</span>':'')+'</div>'+
+     (c.shield.n?'<div class="toolbar" style="margin:6px 0">'+shieldBtn(c,d)+'<small class="muted">Adds the shield bonus to your AC until you lower it, rest or start a new encounter.</small></div>':'')+
      '<details><summary>Edit the numbers by hand</summary><div class="grid" style="margin-top:8px">'+
      fld('Category',sel('armor.cat',[['unarmored','Unarmored'],['light','Light'],['medium','Medium'],['heavy','Heavy']],ar.cat,'data-r="1"'))+
      fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Potency rune',inp('armor.pot',ar.pot||0,{type:'number',n:1,r:1,min:0,max:3}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
@@ -1106,11 +1107,12 @@ function equipItem(c,i){const x=c.items[i];if(!x)return;
   else if(x.k==='weapon'){const tr=(x.t||[]).join(', ');const fin=(x.t||[]).indexOf('finesse')>=0||(x.rng&&!(x.t||[]).some(t=>/thrown/.test(t)));
     c.weapons.push({n:x.n,cat:x.cat||'simple',abil:fin?'dex':'str',rune:0,strike:0,dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
   save();renderAll();toast('Equipped '+x.n);}
+function shieldBtn(c,d){return c.shield&&c.shield.n?'<button class="btn sm'+(d.raised?' primary':'')+'" data-act="shield-up" aria-pressed="'+d.raised+'">'+(d.raised?'Shield raised: AC '+d.ac+' (tap to lower)':'Raise shield (AC '+d.acShield+')')+'</button>':'';}
 function renderStrip(c,d){
   const st=(l,v)=>'<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';
   $('#strip').innerHTML='<div class="ident"><strong>'+esc(c.name)+'</strong><span class="muted">Level '+d.lvl+' '+esc(d.anc.n)+' '+esc(d.cls.n)+'</span></div>'+
     '<div class="stats">'+st('HP',(c.play&&c.play.hp!=null&&playHp(c,d)<d.hp)?playHp(c,d)+'<small>/'+d.hp+'</small>':d.hp)+st('AC',d.raised?d.ac+'<small> raised</small>':d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
-    (c.shield&&c.shield.n?'<div class="toolbar" style="margin:6px 0"><button class="btn sm'+(d.raised?' primary':'')+'" data-act="shield-up" aria-pressed="'+d.raised+'">'+(d.raised?'Shield raised: AC '+d.ac+' (tap to lower)':'Raise shield (AC '+d.acShield+')')+'</button></div>':'')+
+    (c.shield&&c.shield.n?'<div class="toolbar" style="margin:6px 0">'+shieldBtn(c,d)+'</div>':'')+
     '<div class="mods">'+A.map(a=>'<span class="tip" tabindex="0" data-tip="'+esc(abTip(d,a))+'">'+AS[a]+' '+sg(d.m[a])+(d.m[a]!==d.mp[a]?'*':'')+'</span>').join('')+'</div>';}
 function renderTabs(d){$('#tabs').innerHTML=TABS.map(t=>{const n=d.W.filter(w=>w.t===t[0]).length;return '<button class="tab" role="tab" aria-selected="'+(t[0]===tab)+'" data-tab="'+t[0]+'">'+t[1]+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');}
 function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x.id+'"'+(x.id===db.cur?' selected':'')+'>'+esc(x.name)+'</option>').join('');}
