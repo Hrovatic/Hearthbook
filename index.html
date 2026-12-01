@@ -857,6 +857,49 @@ function addEidolon(c,e,vi,key,lvl){
   const pet=normPet({n:e.n+' eidolon',k:'Eidolon',lvl:String(lvl),sz:String(e.sz||'').split(' ')[0],hp:'',ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:e.sp||'',sn:e.sn||'',strikes,
     acts:[{n:'Eidolon abilities and rules ('+e.n+')',a:'p',d:e.ab},{n:'Attributes',a:'p',d:Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')}],nt:note});
   c.pets=(c.pets||[]).concat([pet]);}
+
+/* ================= animal companions (Player Core pg. 206, AoN Rules ID 2113) ================= */
+const SZL=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
+function acCalc(it,L,g,spz,sp){
+  const m=Object.assign({},it.m),R={fort:1,ref:1,will:1,per:1,atk:1,def:1,acro:1,athl:1,inti:0,ste:0,sur:0};
+  const ex=({Intimidation:'inti',Stealth:'ste',Survival:'sur'})[it.sk];if(ex)R[ex]=1;
+  const add=o=>{for(const k in o)m[k]+=o[k];};
+  const stages=['young','mature','nimble','savage'],gi=stages.indexOf(g);
+  if(gi>=1){add({str:1,dex:1,con:1,wis:1});R.fort=R.ref=R.will=R.per=2;['inti','ste','sur'].forEach(k=>{R[k]=k===ex?2:Math.max(R[k],1);});}
+  if(g==='nimble'){add({dex:2,str:1,con:1,wis:1});R.acro=2;}
+  if(g==='savage'){add({str:2,dex:1,con:1,wis:1});R.athl=2;}
+  let dice=gi>=1?2:1,flat=g==='nimble'?2:g==='savage'?3:0,sz=it.sz,ab=gi>=2;
+  if(gi>=1){const i=SZL.indexOf(sz);if(i>=0&&i<=2)sz=SZL[Math.min(i+1,5)];}
+  if(g==='savage'){const i=SZL.indexOf(sz);if(i>=0&&i<=3)sz=SZL[Math.min(i+1,5)];}
+  const up=k=>{R[k]=R[k]<2?2:Math.min(R[k]+1,4);};
+  if(spz&&gi>=2){add({dex:1,int:2});R.atk=2;R.fort=R.ref=R.will=R.per=3;dice=3;flat=g==='nimble'?4:6;
+    if(sp==='Ambusher'){up('ste');add({dex:1});R.def=2;}
+    if(sp==='Bully'){up('athl');up('inti');add({str:1,cha:3});}
+    if(sp==='Daredevil'){R.acro=3;add({dex:1});R.def=2;}
+    if(sp==='Racer'){R.fort=4;add({con:1});}
+    if(sp==='Tracker'){up('sur');add({wis:1});}
+    if(sp==='Wrecker'){R.athl=3;add({str:1});}}
+  const pf=r=>r>0?L+2*r:0,hp=it.hp+(6+m.con)*L;
+  const sk=[['Acrobatics','acro','dex'],['Athletics','athl','str'],['Intimidation','inti','cha'],['Stealth','ste','dex'],['Survival','sur','wis']].filter(x=>R[x[1]]>0).map(x=>({n:x[0],mod:m[x[2]]+pf(R[x[1]]),r:R[x[1]]}));
+  const strikes=it.atk.map(a=>{const mm=/^(\d+)d(\d+)$/.exec(a.d);const fin=/finesse/.test(a.tr);const abil=fin?Math.max(m.str,m.dex):m.str;
+    return {n:a.n,atk:abil+pf(R.atk),dmg:(mm?dice+'d'+mm[2]:a.d)+((m.str+flat)?sga(m.str+flat):'')+' '+a.ty,tr:a.tr||''};});
+  return {m,R,hp,ac:10+m.dex+pf(R.def),per:m.wis+pf(R.per),fort:m.con+pf(R.fort),ref:m.dex+pf(R.ref),will:m.wis+pf(R.will),sz,sk,strikes,ab,dice,flat};}
+const AC_ST=[['young','Young'],['mature','Mature'],['nimble','Nimble'],['savage','Savage'],['nimble+','Nimble, specialized'],['savage+','Savage, specialized']];
+function acBlock(it){const mm=Object.keys(it.m).map(k=>AS[k]+' '+sgn(it.m[k])).join(', ');
+  return '<div class="sb"><div><b>Size</b> '+esc(it.sz)+' <b>Traits</b> '+esc(it.t.join(', '))+'</div><div><b>Attacks</b> '+it.atk.map(a=>esc(a.n)+' '+esc(a.d)+' '+esc(a.ty)+(a.tr?' ('+esc(a.tr)+')':'')).join('; ')+'</div>'+
+    '<div><b>Attributes</b> '+mm+'</div><div><b>Hit Points</b> '+it.hp+' (+ 6 + Con per level) <b>Skill</b> '+esc(it.sk)+'</div><div><b>Senses</b> '+esc(it.sn)+'</div><div><b>Speed</b> '+esc(it.sp)+'</div>'+(it.sa?'<div><b>Special</b> '+esc(it.sa)+'</div>':'')+
+    '<div><b>Support Benefit</b> '+esc(it.sb)+'</div><div><b>Advanced Maneuver, '+esc(it.am.n)+'</b> '+costText(it.am.a)+(it.am.t.length?' ('+esc(it.am.t.join(', '))+')':'')+' '+esc(it.am.d)+'</div>'+
+    '<p class="muted"><small>'+(it.x?'Rules wording here is a short summary with every number kept. ':'')+'Check the <a href="https://2e.aonprd.com/Companions.aspx?ID='+it.aon+'" target="_blank" rel="noopener">Archives of Nethys entry</a> ('+esc(it.s)+') for the exact text.</small></p></div>';}
+function addAnimalCompanion(c,it,L,gs,sp){
+  const spz=/\+$/.test(gs),g=gs.replace('+',''),k=acCalc(it,L,g,spz,spz?sp:'');
+  const S=(DATA.companions&&DATA.companions.spec)||{};
+  const acts=[{n:'Support',a:'1',d:'Requires your animal companion. '+it.sb+' If the companion Supports, its only other actions this turn are basic move actions to get into position, and it cannot Support if it has already used another action this turn.'}];
+  if(k.ab)acts.push({n:it.am.n+' (Advanced Maneuver)',a:costKey(it.am.a),d:it.am.d+(it.am.t.length?' Traits: '+it.am.t.join(', ')+'.':'')});
+  if(it.sa)acts.push({n:'Special',a:'p',d:it.sa});
+  if(spz&&sp&&S[sp])acts.push({n:'Specialization: '+sp,a:'p',d:S[sp]});
+  const note='Worked out from the Player Core animal companion rules for level '+L+', '+(AC_ST.find(x=>x[0]===gs)||[0,gs])[1].toLowerCase()+(spz&&sp?' ('+sp+')':'')+': HP '+it.hp+' + (6 + Con) per level, proficiency = level + rank bonus, AC = 10 + Dex + unarmored. Attacks add Str to damage (finesse attacks use the better of Str and Dex to hit). Not included: item bonuses (only Speed and AC items apply, max +3 AC), barding, and Speed changes from Racer. Skills: '+k.sk.map(x=>x.n+' '+sga(x.mod)).join(', ')+'. Attributes: '+Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')+'. Source: '+it.s+'.';
+  const pet=normPet({n:it.n,k:'Animal companion',lvl:String(L),sz:k.sz,hp:k.hp,ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:it.sp,sn:it.sn,strikes:k.strikes,acts,nt:note});
+  c.pets=(c.pets||[]).concat([pet]);}
 function addCreature(c,it){
   const sp=(it.spl||[]).map(e=>e.n+(e.dc?' (DC '+e.dc+')':'')+': '+e.sp.map(x=>(x[0]?x[0]+'th ':'cantrip ')+x[1]).join(', ')).join('\n');
   const acts=(it.ac2||[]).map(a=>({n:a.n,a:a.a,d:a.d}));if(sp)acts.push({n:'Spells',a:'p',d:sp});
@@ -904,7 +947,7 @@ function pPets(c,d){
     if(!COMPERR)return '<section class="card"><p class="muted">Loading actions and conditions…</p></section>';}
   const rows=(c.pets||[]).map((p,i)=>petCard(c,d,p,i)).join('');
   return '<section class="card"><h2>Companions and creatures</h2><p class="muted" style="margin-top:0">Track animal companions, familiars, eidolons and mounts: hit points, strikes, actions, conditions and a three-action turn tracker. Browse about 2,000 creatures with full stat blocks and the Summoner eidolon types, add one with a click and edit anything afterwards. Eidolon numbers are worked out from the Summoner rules (without item bonuses). For anything else type in the numbers from your book or '+lk('animal companions','AoN')+' ('+lk('familiars','familiars')+', '+lk('eidolons','eidolons')+'). Conditions are tracked, not applied to the numbers.'+(COMPERR?' <b>The action and condition library failed to load ('+esc(COMPERR)+').</b>':'')+'</p>'+
-    '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button><button class="btn primary" data-act="pick-creature">Browse creatures and eidolons</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
+    '<div class="toolbar"><button class="btn primary" data-act="pick-creature" data-ck="ac">Browse animal companions</button><button class="btn" data-act="add-pet" data-k="Animal companion">Add blank animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button><button class="btn primary" data-act="pick-creature">Browse creatures and eidolons</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
     ((c.pets||[]).length?logCard():'')+rows;}
 
 
@@ -1006,7 +1049,7 @@ function pkControls(){
     h+='<select data-pk="kind"><option value="spells"'+(PK.kind==='spells'?' selected':'')+'>Spells</option><option value="focus"'+(PK.kind==='focus'?' selected':'')+'>Focus spells</option><option value="rituals"'+(PK.kind==='rituals'?' selected':'')+'>Rituals</option></select>';
   }
   if(m==='creature'){
-    h+='<select data-pk="ck"><option value="cr"'+(PK.ck==='cr'?' selected':'')+'>Creatures</option><option value="ei"'+(PK.ck==='ei'?' selected':'')+'>Eidolons (Summoner)</option></select>';
+    h+='<select data-pk="ck"><option value="cr"'+(PK.ck==='cr'?' selected':'')+'>Creatures</option><option value="ac"'+(PK.ck==='ac'?' selected':'')+'>Animal companions (Player Core)</option><option value="ei"'+(PK.ck==='ei'?' selected':'')+'>Eidolons (Summoner)</option></select>';
     if(PK.ck==='cr'){h+='<select data-pk="cmin" aria-label="Minimum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmin)===i-1?' selected':'')+'>Level from '+(i-1)+'</option>').join('')+'</select>'+
       '<select data-pk="cmax" aria-label="Maximum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmax)===i-1?' selected':'')+'>up to '+(i-1)+'</option>').join('')+'</select>'+
       '<select data-pk="cr_"><option value="">Any rarity</option>'+['common','uncommon','rare','unique'].map(x=>'<option value="'+x+'"'+(PK.cr_===x?' selected':'')+'>'+title(x)+'</option>').join('')+'</select>'+
@@ -1029,6 +1072,7 @@ function pkFilter(){
   if(m==='feat')src=DATA.feats.feats;else if(m==='spell')src=DATA.spells.spells;else if(m==='item')src=DATA.equipment.items;else if(m==='ability')src=PK.ab==='fam'?DATA.companion.familiar:DATA.companion.actions;else src=DATA.rules.backgrounds;
   if(m==='rune'){return DATA.rules.runes[PK.spec.kind].filter(r=>(!r.lg||PK.legacy||r.lg===2)&&(!toks.length||toks.every(t=>(r.n+' '+r.t.join(' ')).toLowerCase().indexOf(t)>=0)));}
   if(m==='creature'){
+    if(PK.ck==='ac'){return DATA.companions.list.filter(e=>!toks.length||toks.every(t=>(e.n+' '+e.t.join(' ')+' '+e.sk).toLowerCase().indexOf(t)>=0));}
     if(PK.ck==='ei'){return DATA.companion.eidolons.filter(e=>!toks.length||toks.every(t=>(e.n+' '+(e.t||'')+' '+(e.tr||'')).toLowerCase().indexOf(t)>=0));}
     const r=DATA.creatures.c.filter(it=>{if(it.lg===1&&!PK.legacy)return false;if(it.lv<Number(PK.cmin)||it.lv>Number(PK.cmax))return false;if(PK.cr_&&it.r!==PK.cr_)return false;
       if(toks.length){const hay=(it.n+' '+it.t.join(' ')+' '+it.r).toLowerCase();for(const t of toks)if(hay.indexOf(t)<0)return false;}return true;});
@@ -1069,6 +1113,9 @@ function pkRow(it,i){
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
     body=descBlock(it.d,it.n);btn=PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
   else if(m==='rune'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+' · '+money(it.pr)+(it.x?' · extra '+esc(it.x)+' damage':'')+(it.fx?' · '+it.fx.map(e=>sga(e[1])+' '+e[0]).join(', '):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
+  else if(m==='creature'&&PK.ck==='ac'){const lv=Number(PK.spec.lvl)||1;
+    head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(it.s)+' · '+esc(it.sz)+' · '+esc(it.sk)+'</span>';body='<details><summary>Stat block</summary>'+acBlock(it)+'</details>';
+    btn='<div class="toolbar"><select id="acs'+i+'" aria-label="Stage">'+AC_ST.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select><select id="acp'+i+'" aria-label="Specialization">'+Object.keys(DATA.companions.spec).map(o=>'<option>'+o+'</option>').join('')+'</select><input id="acl'+i+'" type="number" min="1" max="20" value="'+lv+'" style="width:70px" aria-label="Level"><button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button></div><small class="muted">Specialization only counts for the specialized stages.</small>';}
   else if(m==='creature'&&PK.ck==='ei'){const lv=Number(PK.spec.lvl)||1;
     const opts=[];it.v.forEach((v,vi)=>{if(v.l)opts.push(['v'+vi+':'+(v.m.dex>v.m.str?'dex':'str'),v.l]);else{opts.push(['v'+vi+':str','Strength key (+4 Str, +2 Dex)']);opts.push(['v'+vi+':dex','Dexterity key (+4 Dex, +2 Str)']);}});
     head='<b>'+esc(it.n)+' eidolon</b> <span class="muted">'+esc(it.tr||'')+'</span> '+lgTag(it);body=eidolonBlock(it);
@@ -1084,7 +1131,7 @@ function pkRender(){
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
   $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+(PK.mode==='feat'&&PK.qual&&PK.hid?' · '+PK.hid+' hidden because you do not meet their prerequisites':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
-  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,qual:true,hid:0,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
+  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,qual:true,hid:0,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:spec.ck||'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
   PK=defaults;const el=$('#pk');el.hidden=false;
   el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">'+esc(title)+'</h2><button class="btn sm" data-pkclose="1">Close</button></div><div class="pkc" id="pkc"></div></div><div class="pkb" id="pkr"><p class="muted">Loading '+(store==='rules'?'':'the data (a few MB, once)')+'…</p></div></div>';
   need(store).then(()=>{if(PK!==defaults)return;$('#pkc').innerHTML=pkControls();pkRender();const q=$('#pkq');if(q)q.focus();}).catch(e=>{$('#pkr').innerHTML='<p>Could not load the data ('+esc(e.message)+'). Check your connection and reopen.</p>';});}
@@ -1262,7 +1309,7 @@ $('#pk').addEventListener('click',e=>{
   else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
   else if(PK.mode==='rune'){if(s.kind==='weapon'){const w=c.weapons[s.wi];if(w){w.pr=(w.pr||[]).concat([it.n]);}}else{c.armor.prn=(c.armor.prn||[]).concat([it.n]);}save();closePk();renderAll();toast('Added '+it.n+' rune');}
-  else if(PK.mode==='creature'){if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
+  else if(PK.mode==='creature'){if(PK.ck==='ac'){const ii=b.dataset.pkpick;addAnimalCompanion(c,it,Math.max(1,Math.min(20,parseInt(($('#acl'+ii)||{}).value,10)||1)),($('#acs'+ii)||{}).value||'young',($('#acp'+ii)||{}).value||'');}else if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
   else{c.bgId=it.id;c.bgName=it.n;c.bgSkill=it.sk.length===1?it.sk[0]:(it.sk.indexOf(c.bgSkill)>=0?c.bgSkill:'');c.bgLore=(it.lore[0]||'').replace(/ Lore$/,'');c.bgFeat=it.feat||'';c.bgA=it.b[0]&&it.b[0].length===1?it.b[0][0]:'';c.bgB='';save();closePk();renderAll();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();
@@ -1272,7 +1319,7 @@ document.addEventListener('click',e=>{
   if($('#pk').contains(e.target))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{history.replaceState(null,'','#'+tab);}catch(x){}renderAll();return;}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,c=cur(),i=parseInt(b.dataset.i,10),d=derive(c);
-  if(act==='pick-creature'){need('companion').then(()=>openPk('creature',{lvl:d.lvl},'creatures','Creatures and eidolons'));return;}
+  if(act==='pick-creature'){Promise.all([need('companion'),need('companions')]).then(()=>openPk('creature',{lvl:d.lvl,ck:b.dataset.ck||'cr'},'creatures','Creatures, animal companions and eidolons'));return;}
   if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Property runes for '+(b.dataset.k==='weapon'?'a weapon':'armor'));return;}
   if(act==='levelup'){openLevelUp();return;}
   if(act==='undo'){histGo(-1);return;}
