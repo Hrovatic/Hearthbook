@@ -997,6 +997,7 @@ function pkControls(){
     if(s.ty==='class')h+='<label class="ck"><input type="checkbox" data-pk="arch"'+(PK.arch?' checked':'')+'> Include archetype feats</label>';
     if(s.ty==='general')h+='<select data-pk="gk"><option value="all"'+(PK.gk==='all'?' selected':'')+'>General and skill feats</option><option value="general"'+(PK.gk==='general'?' selected':'')+'>General only</option><option value="skill"'+(PK.gk==='skill'?' selected':'')+'>Skill only</option></select>';
     if(s.ty==='any')h+='<select data-pk="ak"><option value="all">All kinds</option><option value="ancestry">Ancestry</option><option value="class">Class</option><option value="skill">Skill</option><option value="general">General</option></select>';
+    h+='<label class="ck"><input type="checkbox" data-pk="qual"'+(PK.qual?' checked':'')+'> Only feats I qualify for</label>';
     h+='<label class="ck"><input type="checkbox" data-pk="lower"'+(PK.lower?' checked':'')+'> Any level up to '+s.level+'</label>';
   }
   if(m==='spell'){
@@ -1032,7 +1033,8 @@ function pkFilter(){
     const r=DATA.creatures.c.filter(it=>{if(it.lg===1&&!PK.legacy)return false;if(it.lv<Number(PK.cmin)||it.lv>Number(PK.cmax))return false;if(PK.cr_&&it.r!==PK.cr_)return false;
       if(toks.length){const hay=(it.n+' '+it.t.join(' ')+' '+it.r).toLowerCase();for(const t of toks)if(hay.indexOf(t)<0)return false;}return true;});
     r.sort((a,b)=>{const an=a.n.toLowerCase(),bn=b.n.toLowerCase();if(PK.cs==='lvl')return a.lv-b.lv||an.localeCompare(bn);const as=q&&an.indexOf(q)===0?0:1,bs=q&&bn.indexOf(q)===0?0:1;return as-bs||an.localeCompare(bn);});return r;}
-  const out=[];
+  const out=[];PK.hid=0;let qn=null;
+  if(m==='feat'&&PK.qual&&PK.d){const c0=cur();qn=featNames(c0,PK.d.cls,PK.d.lvl).map(n=>String(n).toLowerCase().trim());}
   for(let i=0;i<src.length;i++){const it=src[i];
     if(it.lg===1&&!PK.legacy)continue;
     if(m==='feat'){
@@ -1042,6 +1044,7 @@ function pkFilter(){
       else if(s.ty==='skill'){if(it.c!=='skill')continue;}
       else if(s.ty==='general'){if(PK.gk==='general'&&it.c!=='general')continue;if(PK.gk==='skill'&&it.c!=='skill')continue;if(it.c!=='general'&&it.c!=='skill')continue;}
       else if(PK.ak&&PK.ak!=='all'&&it.c!==PK.ak)continue;
+      if(qn&&it.p&&it.p.length&&it.p.some(x=>prereqEval(PK.d,qn,x)==='bad')){PK.hid++;continue;}
     }else if(m==='spell'){
       if(it.k!==PK.kind)continue;if(PK.trad&&it.tr.indexOf(PK.trad)<0&&PK.kind==='spells')continue;
       const cant=it.t.indexOf('cantrip')>=0;
@@ -1079,9 +1082,9 @@ function pkRow(it,i){
 function pkRender(){
   try{PK.d=derive(cur());}catch(e){PK.d=null;}
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
-  $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
+  $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+(PK.mode==='feat'&&PK.qual&&PK.hid?' · '+PK.hid+' hidden because you do not meet their prerequisites':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
-  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
+  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,qual:true,hid:0,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
   PK=defaults;const el=$('#pk');el.hidden=false;
   el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">'+esc(title)+'</h2><button class="btn sm" data-pkclose="1">Close</button></div><div class="pkc" id="pkc"></div></div><div class="pkb" id="pkr"><p class="muted">Loading '+(store==='rules'?'':'the data (a few MB, once)')+'…</p></div></div>';
   need(store).then(()=>{if(PK!==defaults)return;$('#pkc').innerHTML=pkControls();pkRender();const q=$('#pkq');if(q)q.focus();}).catch(e=>{$('#pkr').innerHTML='<p>Could not load the data ('+esc(e.message)+'). Check your connection and reopen.</p>';});}
