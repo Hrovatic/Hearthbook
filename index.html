@@ -400,7 +400,8 @@ function derive(c){
   {const on=c.fx||{};const list=FX.auto.concat(FX.cond.filter(e=>on[e.key]).map(e=>Object.assign({},e,{src:e.src+' (when: '+e.when+')'})));
    const S=stackFx(list);d.fx=S;d.fxCond=FX.cond;d.fxAuto=FX.auto;
    const T=k=>S[k]?S[k].total:0;
-   d.ac+=T('ac');d.acShield+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
+   {const sb=Number(c.shield&&c.shield.bonus)||0,S2=stackFx(list.concat([{sel:'ac',v:sb,t:'circumstance',src:'Raised shield'}]));d.acShield=d.acShield-sb+(S2.ac?S2.ac.total:sb);}
+   d.ac+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
    d.speed=Math.max(0,d.speed+T('land-speed'));d.init=d.per+T('initiative');
    d.skills.forEach(x=>{const k=x.n.toLowerCase();if(S[k]){x.mod+=S[k].total;x.fx=S[k].total;}});}
   // conditions of the character: status penalties (only the worst status penalty applies to any one roll)
