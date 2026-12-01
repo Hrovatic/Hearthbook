@@ -37,6 +37,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
 .stat{background:var(--surface);border:1px solid var(--gold);border-radius:4px;padding:6px 8px;min-width:0;box-shadow:inset 0 0 0 2px var(--surface),inset 0 0 0 3px var(--line)}
 .stat b{display:block;font:700 1.25rem/1.1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+.stat small{display:block;font-size:.66rem;margin-top:2px}
 .stat span{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .stat b small{font-size:.6em;margin-left:3px}
 .ident{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:8px}
@@ -251,7 +252,7 @@ function migrate(c){
   delete c.ranks;c.rankOv=c.rankOv||{};c.sub=c.sub||{};c.featIds=c.featIds||{};c.langs=c.langs||[];c.spells=c.spells||[];c.pets=c.pets||[];
   c.sp=c.sp||{slots:{},list:{},focus:''};c.coin=Object.assign({pp:0,gp:0,sp:0,cp:0},c.coin||{});
   c.armor=Object.assign({n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''},c.armor||{});c.shield=c.shield||{n:'',bonus:2,hardness:'',hp:''};
-  c.feats=c.feats||{};c.inc=c.inc||{};c.boosts=c.boosts||{5:[],10:[],15:[],20:[]};c.lores=c.lores||[];c.cond=c.cond||[];c.items=c.items||[];c.weapons=c.weapons||[];c.extraFeats=c.extraFeats||[];
+  c.feats=c.feats||{};c.inc=c.inc||{};c.boosts=c.boosts||{5:[],10:[],15:[],20:[]};c.lores=c.lores||[];c.cond=c.cond||[];c.items=c.items||[];c.weapons=c.weapons||[];c.extraFeats=c.extraFeats||[];c.col=c.col||{tac:[],prep:[],app:[],prim:'',run:''};
   c.items.forEach(i=>{if(typeof i.b==='string'){const s=i.b.trim().toLowerCase();i.b=s==='l'?0.1:(parseFloat(s)||0);}});
   c.pets=c.pets.map(normPet);c.bgId=c.bgId||'';c.cast=c.cast||'';return c;}
 
@@ -292,7 +293,18 @@ function derive(c){
   RKEYS.forEach(k=>{let auto=baseRank(cls,k);cls.prog.forEach(x=>{if(x.k===k&&x.l<=lvl)auto=Math.max(auto,x.r);});
     const ov=(c.rankOv||{})[k];let rank=(ov===undefined||ov==='')?auto:Number(ov);
     if(k==='spell'&&c.cast&&rank<1)rank=1;d.R[k]={auto,rank,ov:(ov===undefined||ov==='')?null:Number(ov)};});
-  d.hp=anc.hp+(cls.hp+mp.con)*lvl+(parseInt(c.hpBonus,10)||0);
+  // hit points: ancestry (heritage may override) + (class + Con) per level + HP feats + manual extra
+  {const R2=DATA.rules||{},hm=R2.hpmods||{};
+   const her=(R2.heritages||[]).find(h=>h.n===c.heritage&&(h.a===anc.id||h.a===null));
+   const ancHp=(her&&her.hp!=null)?her.hp:anc.hp;
+   const P=[{l:'Ancestry'+(her&&her.hp!=null?' ('+her.n+')':''),v:ancHp},{l:'Class '+cls.hp+' x '+lvl,v:cls.hp*lvl},{l:'Constitution '+sga(mp.con)+' x '+lvl,v:mp.con*lvl}];
+   if(her&&her.hf)P.push({l:her.n,v:her.hf});
+   const names=[];
+   Object.keys(c.feats||{}).forEach(k=>{if(c.feats[k])names.push(c.feats[k]);});
+   if(c.bgFeat)names.push(c.bgFeat);(c.extraFeats||[]).forEach(e=>{if(e&&e.n)names.push(e.n);});
+   const seen={};names.forEach(n=>{const k=String(n).toLowerCase().trim();const e=hm[k];if(e&&!seen[k]){seen[k]=1;const v=e[0]*lvl+e[1];if(v)P.push({l:n,v:v});}});
+   const xb=parseInt(c.hpBonus,10)||0;if(xb)P.push({l:'Extra (manual)',v:xb});
+   d.hpParts=P;d.hp=P.reduce((a,x)=>a+x.v,0);}
   const ar=c.armor;const strMet=(ar.str===''||ar.str==null||mp.str>=Number(ar.str));
   d.strMet=strMet;d.chk=strMet?0:(Number(ar.chk)||0);
   let sp=Number(ar.spd)||0;if(strMet&&sp<0)sp=Math.min(0,sp+5);
@@ -397,7 +409,7 @@ function pBasics(c,d){
     (dei.sk.length?' · Skill: '+dei.sk.join(', '):'')+(dei.wp.length?' · Favored weapon: '+dei.wp.map(title).join(', '):'')+' · '+lk(dei.n+' deity','AoN')+'</div>':'';
   const bgSel=IDX.bg[c.bgId];
   const bgInfo=bgSel?'<div class="note">Boosts: '+bgSel.b.map(x=>x.length>=6?'any':x.map(a=>AS[a]).join(' or ')).join(' and ')+' · Trains '+esc(bgSel.sk.join(' or ')||'a skill')+(bgSel.lore.length?' and '+esc(bgSel.lore.join(', ')):'')+(bgSel.feat?' · Feat: '+esc(bgSel.feat):'')+' '+lgTag(bgSel)+'</div>'+descBlock(bgSel.d,bgSel.n+' background'):'';
-  return '<section class="card"><h2>Hero</h2><div class="grid">'+fld('Name',inp('name',c.name))+fld('Player',inp('player',c.player))+
+  return pDefenses(c,d)+'<section class="card"><h2>Hero</h2><div class="grid">'+fld('Name',inp('name',c.name))+fld('Player',inp('player',c.player))+
     fld('Level',inp('level',c.level,{type:'number',n:1,r:1,min:1,max:20}))+
     fld('Deity',inp('deity',c.deity,{list:'deities',ph:'Type to search '+R.deities.filter(x=>x.lg!==1).length+' deities'})+'<datalist id="deities">'+R.deities.filter(x=>x.lg!==1).map(x=>'<option value="'+esc(x.n)+'">').join('')+'</datalist>')+'</div>'+deiInfo+
     '<label class="f" style="margin-top:12px"><span>Notes</span><textarea data-p="notes">'+esc(c.notes)+'</textarea></label></section>'+
@@ -451,18 +463,54 @@ function featRow(c,d,s){const id=(c.featIds||{})[s.k];const f=id&&DATA.feats?DAT
 function pFeats(c,d){
   const ex=(c.extraFeats||[]).map((e,i)=>'<div class="slot" style="grid-template-columns:140px 1fr auto">'+inp('extraFeats.'+i+'.l',e.l,{ph:'Source'})+inp('extraFeats.'+i+'.n',e.n,{ph:'Feat name'})+
     '<div class="toolbar"><button class="btn sm" data-act="pick-xfeat" data-i="'+i+'">Browse</button><button class="btn sm danger" data-act="del-xfeat" data-i="'+i+'">Remove</button></div></div>').join('');
-  return warns(d,'feats')+'<section class="card"><h2>Feat slots at level '+d.lvl+'</h2>'+
+  return warns(d,'feats')+pClassPicks(c,d)+'<section class="card"><h2>Feat slots at level '+d.lvl+'</h2>'+
     '<div class="note">Slots follow your class table: ancestry feats at '+d.cls.lv.anc.join(', ')+'; class feats '+(d.cls.lv.cls.indexOf(1)>=0?'from level 1':'from level 2')+'; skill feats at '+(d.cls.lv.skf.length>=19?'every level':'even levels')+'; general feats at '+d.cls.lv.gen.join(', ')+'. Prerequisites are shown but not enforced.</div>'+
     (c.bgFeat?'<div class="slot"><div><span class="tag">Background</span></div><b>'+esc(c.bgFeat)+'</b><span></span></div>':'')+d.slots.map(s=>featRow(c,d,s)).join('')+'</section>'+
     '<section class="card"><h2>Bonus feats</h2><p class="muted" style="margin-top:0">Heritage, archetype or other extras that do not fit a slot above.</p>'+ex+'<button class="btn sm" data-act="add-xfeat">Add a feat</button></section>';}
 
+const COLS={commander:'tac',animist:'app',runesmith:'run'};
+function colInfo(c,d){const L=d.lvl,col=(DATA.rules.col||{}),id=d.cls.id,C=c.col||{};
+  const fnames=Object.keys(c.feats||{}).map(k=>c.feats[k]).concat((c.extraFeats||[]).map(e=>e.n));
+  if(id==='commander'){const te=fnames.filter(n=>/^Tactical Expansion$/i.test(String(n||'').trim())).length;
+    const tiers=['mobility','offensive'].concat(L>=7?['expert']:[],L>=15?['master']:[],L>=19?['legendary']:[]);
+    return{kind:'tac',pool:col.tactics||[],tiers,cap:5+2*(L>=7)+2*(L>=15)+2*(L>=19)+2*te,prep:3+(L>=7)+(L>=15)+(L>=19),te};}
+  if(id==='animist')return{kind:'app',pool:col.apparitions||[],cap:2};
+  if(id==='runesmith'){const r=(col.runes||[]).find(x=>x.l===Math.min(L,20))||{k:4,e:2};return{kind:'run',cap:r.k,etch:r.e};}
+  return null;}
+function pClassPicks(c,d){const I=colInfo(c,d);if(!I||!DATA.rules.col)return '';
+  c.col=c.col||{tac:[],prep:[],app:[],prim:'',run:''};const C=c.col;
+  if(I.kind==='tac'){const have=C.tac||[],prep=C.prep||[];
+    const byN=n=>I.pool.find(x=>x.n===n);
+    const avail=I.pool.filter(x=>I.tiers.indexOf(x.tier)>=0&&have.indexOf(x.n)<0&&(db.legacy||!x.lg));
+    const rows=have.map((n,i)=>{const t=byN(n),ok=!t||I.tiers.indexOf(t.tier)>=0;
+      return '<div class="slot" style="grid-template-columns:auto 1fr auto"><label class="tag" style="cursor:pointer"><input type="checkbox" data-act="col-prep" data-n="'+esc(n)+'"'+(prep.indexOf(n)>=0?' checked':'')+'> Prepared</label><div><b>'+esc(n)+'</b> '+(t?'<span class="muted">'+esc(t.tier)+' · '+(t.a===3?'3 actions':t.a+(t.a===1?' action':' actions'))+(ok?'':' · NOT YET AVAILABLE')+'</span>'+descBlock(t.d):'<span class="muted">custom</span>')+'</div><button class="btn sm danger" data-act="col-del" data-k="tac" data-n="'+esc(n)+'">Remove</button></div>';}).join('');
+    return '<section class="card"><h2>Commander tactics</h2><div class="note">Folio: <b>'+have.length+' / '+I.cap+'</b> tactics known. Prepared today: <b>'+prep.length+' / '+I.prep+'</b>.'+(I.te?' (Includes '+I.te+' Tactical Expansion.)':'')+
+      ' You start with five, add two each at levels 7, 15 and 19 (Expert, Master, Legendary Tactician) and two for each Tactical Expansion. Expert, master and legendary tactics unlock at those levels.</div>'+
+      (have.length>I.cap?'<div class="warn">Your folio is over its limit.</div>':'')+(prep.length>I.prep?'<div class="warn">You have more tactics prepared than allowed.</div>':'')+
+      rows+'<div class="toolbar" style="margin-top:8px"><select id="col-tac"><option value="">Add a tactic…</option>'+I.tiers.map(t=>'<optgroup label="'+t+'">'+avail.filter(x=>x.tier===t).map(x=>'<option value="'+esc(x.n)+'">'+esc(x.n)+' ('+x.a+'a)</option>').join('')+'</optgroup>').join('')+'</select><button class="btn sm primary" data-act="col-add" data-k="tac">Add to folio</button></div></section>';}
+  if(I.kind==='app'){const have=C.app||[];
+    const rows=have.map(n=>{const t=I.pool.find(x=>x.n===n);return '<div class="slot" style="grid-template-columns:auto 1fr auto"><label class="tag" style="cursor:pointer"><input type="radio" name="prim" data-act="col-prim" data-n="'+esc(n)+'"'+(C.prim===n?' checked':'')+'> Primary</label><div><b>'+esc(n)+'</b>'+(t?descBlock(t.d):'')+'</div><button class="btn sm danger" data-act="col-del" data-k="app" data-n="'+esc(n)+'">Remove</button></div>';}).join('');
+    return '<section class="card"><h2>Apparitions</h2><div class="note">Attuned today: <b>'+have.length+'</b> (you normally attune to '+I.cap+' each day; one is your primary apparition, and some feats add more). Pick the ones you have attuned to.</div>'+rows+
+      '<div class="toolbar" style="margin-top:8px"><select id="col-app"><option value="">Add an apparition…</option>'+I.pool.filter(x=>have.indexOf(x.n)<0&&(db.legacy||!x.lg)).map(x=>'<option value="'+esc(x.n)+'">'+esc(x.n)+'</option>').join('')+'</select><button class="btn sm primary" data-act="col-add" data-k="app">Attune</button></div></section>';}
+  const n=String(C.run||'').split('\n').filter(x=>x.trim()).length;
+  return '<section class="card"><h2>Runic repertoire</h2><div class="note">At level '+d.lvl+' your repertoire holds <b>'+I.cap+'</b> runes and you can etch <b>'+I.etch+'</b> per day. Write one rune per line (rune data is not bundled yet, so look them up on <a href="https://2e.aonprd.com/Runes.aspx" target="_blank" rel="noopener">Archives of Nethys</a>). Listed: <b>'+n+'</b>.</div>'+
+    '<textarea data-p="col.run" rows="6" style="width:100%" placeholder="One rune per line">'+esc(C.run||'')+'</textarea></section>';}
+function pDefenses(c,d){
+  const L=d.lvl,pf=k=>d.R[k].rank>0?L+2*d.R[k].rank:0;
+  const cell=(nm,v,k,ab)=>'<div class="stat"><b>'+sg(v)+'</b><span>'+nm+'</span><small class="muted">'+RK[d.R[k].rank]+' · '+AS[ab]+' '+sg(d.m[ab])+' + '+pf(k)+'</small></div>';
+  const hp=d.hpParts.map(x=>'<tr><td>'+esc(x.l)+'</td><td class="n">'+sga(x.v)+'</td></tr>').join('');
+  return '<section class="card"><h2>Defenses</h2><div class="stats">'+
+    '<div class="stat"><b>'+d.hp+'</b><span>Hit points</span></div><div class="stat"><b>'+d.ac+'</b><span>Armor Class</span></div>'+
+    cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div>'+
+    '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
+    '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details></section>';}
 function pProf(c,d){
   const rs=(k)=>{const r=d.R[k];return '<select data-p="rankOv.'+k+'" data-t="n">'+'<option value=""'+(r.ov==null?' selected':'')+'>Auto: '+RK[r.auto]+'</option>'+RK.map((x,i)=>'<option value="'+i+'"'+(r.ov===i?' selected':'')+'>'+x+'</option>').join('')+'</select>';};
   const val={per:d.per,fort:d.fort,ref:d.ref,will:d.will,cdc:d.cdc-10,spell:d.spAtk};
   const row=k=>'<tr><td>'+RLABEL[k]+'</td><td>'+rs(k)+'</td><td>'+rkb(d.R[k].rank)+'</td><td class="n"><b>'+(val[k]==null?'':sg(val[k]))+'</b></td></tr>';
   const applied=d.cls.prog.filter(x=>x.l<=d.lvl).map(x=>'<li>Level '+x.l+' '+esc(x.f)+': '+RLABEL[x.k]+' → '+RK[x.r]+'</li>').join('');
   const chk=(d.cls.chk||[]).concat(d.cls.sub.filter(s=>/Path to Perfection|Doctrine/.test(s.label)).map(s=>s.label+' (choice)'));
-  return '<section class="card"><h2>Proficiency ranks</h2><div class="note">Ranks start from your class and rise automatically from class features up to level '+d.lvl+' (read from each feature\'s text). Use the drop-downs to override any rank, for example when a feature lets you choose.'+
+  return pDefenses(c,d)+'<section class="card"><h2>Proficiency ranks</h2><div class="note">Ranks start from your class and rise automatically from class features up to level '+d.lvl+' (read from each feature\'s text). Use the drop-downs to override any rank, for example when a feature lets you choose.'+
     (chk.length?'<br><b>Check by hand:</b> '+chk.map(esc).join('; ')+'.':'')+'</div>'+
     '<div class="tw"><table><tr><th>Statistic</th><th>Rank</th><th></th><th class="n">Modifier</th></tr>'+['per','fort','ref','will','cdc','spell'].map(row).join('')+'</table></div>'+
     '<h3>Weapons</h3><div class="tw"><table><tr><th>Category</th><th>Rank</th><th></th><th></th></tr>'+['w.unarmed','w.simple','w.martial','w.advanced'].map(row).join('')+'</table></div>'+
@@ -809,6 +857,9 @@ function buildPdf(jsPDF,c,d){
   // heritage
   const her=DATA&&DATA.rules?DATA.rules.heritages.find(h=>h.n===c.heritage&&(h.a===d.anc.id||h.a===null)):null;
   if(her){head('Heritage: '+her.n);para(her.d,{s:9});}
+  {const I=colInfo(c,d),C=c.col||{};if(I&&I.kind==='tac'&&(C.tac||[]).length){head('Tactics (folio '+C.tac.length+'/'+I.cap+', prepared '+(C.prep||[]).length+'/'+I.prep+')');C.tac.forEach(n=>{const t=I.pool.find(x=>x.n===n);para((C.prep||[]).indexOf(n)>=0?'[prepared] '+n:n,{s:9});if(t)para(t.d,{s:8,c:mut});});}
+   if(I&&I.kind==='app'&&(C.app||[]).length){head('Apparitions');C.app.forEach(n=>para(n+(C.prim===n?' (primary)':''),{s:9}));}
+   if(I&&I.kind==='run'&&C.run){head('Runic repertoire');para(C.run,{s:9});}}
   // feats
   head('Feats');
   const fl=d.slots.map(s=>[s.l,s.t,(c.feats||{})[s.k]]).filter(x=>x[2]).map(x=>'Level '+x[0]+' '+x[1]+': '+x[2]);
@@ -911,6 +962,10 @@ document.addEventListener('click',e=>{
   else if(act==='del'){if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='Click again to delete';return;}
     db.chars=db.chars.filter(x=>x.id!==b.dataset.id);if(!db.chars.length)db.chars.push(blank());db.cur=db.chars[0].id;}
   else if(act==='clear-feat'){delete c.feats[b.dataset.k];delete c.featIds[b.dataset.k];}
+  else if(act==='col-add'){const k=b.dataset.k,sel=document.getElementById('col-'+k),v=sel&&sel.value;if(!v)return;c.col=c.col||{};c.col[k]=(c.col[k]||[]).concat([v]);}
+  else if(act==='col-del'){const k=b.dataset.k;c.col[k]=(c.col[k]||[]).filter(x=>x!==b.dataset.n);if(k==='tac')c.col.prep=(c.col.prep||[]).filter(x=>x!==b.dataset.n);if(k==='app'&&c.col.prim===b.dataset.n)c.col.prim='';}
+  else if(act==='col-prep'){const n=b.dataset.n,p=c.col.prep||[];c.col.prep=p.indexOf(n)>=0?p.filter(x=>x!==n):p.concat([n]);}
+  else if(act==='col-prim'){c.col.prim=b.dataset.n;}
   else if(act==='set-level'){c.level=Number(b.dataset.l);}
   else if(act==='export-pdf'){exportPdf();return;}
   else if(act==='add-cond'){c.cond=(c.cond||[]).concat([{n:'',a:'str',v:1,on:true}]);}
