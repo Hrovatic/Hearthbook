@@ -51,3 +51,6 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Level-up wizard that shows what the next level gives you
 - Backups: download as JSON, a share link, and a weekly reminder; the browser is asked to keep your data
 - Undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z)
+- Only feats you qualify for in the feat picker (toggle)
+- Raise shield toggle that adds the shield bonus to AC
+- Animal companions from Player Core (Ape to Wolf, including Dromaeosaur) with young/mature/nimble/savage/specialized stats worked out for your level
