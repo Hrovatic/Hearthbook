@@ -13,6 +13,7 @@ Hearthbook is a fan project. It is not affiliated with, endorsed by or sponsored
 - Class selections: Commander tactics folio, Animist apparitions, Runesmith repertoire
 - Creature library (about 2,000 stat blocks) and Summoner eidolon types with level-based statistics, added to Companions in one click
 - PDF export
+- Weapon, armor and shield traits with rules text, switches for conditional effects (Sweep, Parry, Bulwark and more), unequip that keeps items in the inventory
 - Mobile layout and installable PWA that works offline
 
 ## Run it

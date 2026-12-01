@@ -104,6 +104,8 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .pkc{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
 .pkb{overflow:auto;padding:8px 14px 14px;flex:1}
 .sb{margin-top:6px;font-size:.92rem;display:grid;gap:3px}.sb .sbA{white-space:pre-line;margin-top:4px;padding-top:4px;border-top:1px dotted var(--line)}.sb span{margin-right:6px}
+.trs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tr{display:inline-block;max-width:100%}.tr summary{display:inline-block;cursor:pointer;background:var(--trait);color:var(--trait-ink);border:1px solid var(--gold);padding:1px 8px;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;list-style:none}.tr summary::-webkit-details-marker{display:none}.tr[open]{flex:1 1 100%}.tr .desc{background:var(--surface2);border:1px solid var(--line);padding:6px 10px;font-size:.88rem;margin-top:3px}.tr.plain{background:var(--surface2);color:var(--muted);border:1px solid var(--line);padding:1px 8px;font-size:.74rem;text-transform:uppercase}
+.tcond{display:grid;gap:4px;margin:6px 0}.trw{display:grid;gap:10px;margin-top:10px}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -327,11 +329,15 @@ function derive(c){
   const ar=c.armor;const strMet=(ar.str===''||ar.str==null||mp.str>=Number(ar.str));
   d.strMet=strMet;d.chk=strMet?0:(Number(ar.chk)||0);
   let sp=Number(ar.spd)||0;if(strMet&&sp<0)sp=Math.min(0,sp+5);
+  const AT=trList(ar.t).map(trSlug).map(trBase);d.chkFull=Number(ar.chk)||0;
   d.speed=Math.max(0,anc.spd+sp+(parseInt(c.speedBonus,10)||0));
+  if(AT.indexOf('hindering')>=0&&d.speed>0)d.speed=Math.max(5,d.speed-5);
   const cap=(ar.dexCap===''||ar.dexCap==null)?99:Number(ar.dexCap);
   d.ac=10+Math.min(m.dex,cap)+prof(d.R['a.'+ar.cat].rank)+(Number(ar.bonus)||0)+(Number(ar.pot)||0);
+  const parry=(c.weapons||[]).some(w=>w.on&&w.on.parry&&trList(w.tr).map(trSlug).map(trBase).indexOf('parry')>=0);
+  if(parry)d.ac+=1;d.parry=parry;
   d.acShield=d.ac+(Number(c.shield.bonus)||0);
-  d.per=m.wis+prof(d.R.per.rank);d.fort=m.con+prof(d.R.fort.rank);d.ref=m.dex+prof(d.R.ref.rank);d.will=m.wis+prof(d.R.will.rank);
+  d.per=m.wis+prof(d.R.per.rank);d.fort=m.con+prof(d.R.fort.rank);d.bulwark=!!(ar.on&&ar.on.bulwark&&AT.indexOf('bulwark')>=0);d.ref=(d.bulwark?3:m.dex)+prof(d.R.ref.rank);d.will=m.wis+prof(d.R.will.rank);
   d.cdc=10+(m[c.keyAttr]||0)+prof(d.R.cdc.rank);
   if(c.cast){d.spAtk=m[c.cast]+prof(d.R.spell.rank);d.spDc=10+d.spAtk;}
   // skills
@@ -354,7 +360,7 @@ function derive(c){
     if(!ok)W.push({t:'skills',m:s+' cannot reach '+RK[Math.min(nx,4)]+' at level '+l+'.'});
     rk[s]=Math.min(4,nx);d.incInfo[l]={s,rank:rk[s],ok};});
   d.skills=[];
-  SK.forEach(([n,k])=>{const pen=(k==='str'||k==='dex')?d.chk:0;d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
+  SK.forEach(([n,k])=>{let pen=(k==='str'||k==='dex')?d.chk:0;if(pen&&AT.indexOf('flexible')>=0&&(n==='Acrobatics'||n==='Athletics'))pen=0;if(n==='Stealth'&&AT.indexOf('noisy')>=0)pen=-Math.abs(d.chkFull);d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
   Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>d.skills.push({n:s,k:'int',r:rk[s],pen:0,mod:m.int+prof(rk[s])}));
   d.rk=rk;
   // languages
@@ -376,13 +382,35 @@ function derive(c){
   d.bulkT=t;d.bulk=Math.floor(t/10);d.bulkL=t%10;d.enc=5+mp.str;d.maxB=10+mp.str;
   if(t>(d.maxB*10))W.push({t:'gear',m:'Over your maximum Bulk.'});else if(t>d.enc*10)W.push({t:'gear',m:'You are encumbered (more than '+d.enc+' Bulk).'});
   return d;}
+
+/* ================= trait descriptions and conditional trait effects ================= */
+const trSlug=t=>String(t||'').toLowerCase().replace(/\s*ft\.?/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const trList=v=>(Array.isArray(v)?v:String(v||'').split(',')).map(x=>String(x).trim()).filter(Boolean);
+const trBase=s=>s.replace(/-(d\d+|\d+|p|s|b|ps|bps)$/,'').replace(/-(d\d+|\d+)$/,'');
+let TRLOAD=false;
+function traitsReady(){const R=!!(DATA.companion&&DATA.companion.traits);if(!R&&!TRLOAD){TRLOAD=true;need('companion').then(()=>{TRLOAD=false;if(tab==='gear')renderAll();}).catch(()=>{TRLOAD=false;});}return R;}
+// effects that can be switched on and off: [label of the switch, what it does]
+const TR_COND={sweep:['Sweep: attacked a different target this turn','+1 circumstance to attack'],backswing:['Backswing: your last attack this turn missed','+1 circumstance to attack'],
+  twin:['Twin: already attacked with a twin weapon of the same type this turn','+ damage equal to the number of dice'],backstabber:['Backstabber: target is off-guard','+1 precision damage'],
+  parry:['Parry: weapon held defensively (Parry action)','+1 circumstance to AC'],bulwark:['Bulwark: Reflex save against a damaging effect','+3 instead of Dex on that save']};
+function trChips(list){const T=(DATA.companion&&DATA.companion.traits)||{};const L=trList(list);if(!L.length)return '';
+  return '<div class="trs">'+L.map(raw=>{const s=trSlug(raw),t=T[s]||T[trBase(s)];return t?'<details class="tr"><summary>'+esc(t[0])+'</summary><div class="desc">'+esc(t[1])+'</div></details>':'<span class="tr plain">'+esc(raw)+'</span>';}).join('')+'</div>';}
+function trCond(path,on,list,extra){const L=trList(list).map(trSlug).map(trBase);const out=[];
+  Object.keys(TR_COND).forEach(k=>{if(L.indexOf(k)>=0&&(extra||[]).indexOf(k)>=0)out.push('<label class="ck"><input type="checkbox" data-p="'+path+'.on.'+k+'" data-r="1"'+((on||{})[k]?' checked':'')+'> '+esc(TR_COND[k][0])+' <small class="muted">('+esc(TR_COND[k][1])+')</small></label>');});
+  if(L.indexOf('forceful')>=0)out.push('<label class="ck">Forceful <select data-p="'+path+'.on.forceful" data-t="n" data-r="1" style="width:auto"><option value="0">not active</option><option value="1"'+((on||{}).forceful==1?' selected':'')+'>2nd attack this turn</option><option value="2"'+((on||{}).forceful==2?' selected':'')+'>3rd or later attack</option></select> <small class="muted">(+ damage equal to the number of dice, doubled from the 3rd attack)</small></label>');
+  return out.length?'<div class="tcond"><span class="tag">When it applies</span>'+out.join('')+'</div>':'';}
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
-  const atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);
+  const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
+  let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];
+  if(on.sweep){atk+=1;nt.push('sweep +1');}if(on.backswing){atk+=1;nt.push('backswing +1');}
+  if(T.indexOf('kickback')>=0&&d.m.str<2){atk-=2;nt.push('kickback -2 (Str below +2)');}
   let dmg=w.dmg||'';const mm=/^(\d+)d(\d+)\s*(.*)$/.exec(dmg);let out=dmg;
-  if(mm){const dice=Number(mm[1])+(Number(w.strike)||0);const melee=!/ranged|volley|propulsive/.test(w.tr||'')&&!w.rng;const thrown=/thrown/.test(w.tr||'');
-    let bonus=(melee||thrown)?d.m.str:0;if(d.ws&&r>=2)bonus+=({2:2,3:3,4:4}[r])*(d.ws===2?2:1);
+  if(mm){const dice=Number(mm[1])+(Number(w.strike)||0);const ranged=!!w.rng||/ranged|volley/.test(w.tr||'')||T.indexOf('propulsive')>=0;const melee=!ranged;const thrown=T.indexOf('thrown')>=0;
+    let bonus=(melee||thrown)?d.m.str:0;if(T.indexOf('propulsive')>=0)bonus+=d.m.str>0?Math.floor(d.m.str/2):d.m.str;
+    if(d.ws&&r>=2)bonus+=({2:2,3:3,4:4}[r])*(d.ws===2?2:1);
+    if(T.indexOf('kickback')>=0)bonus+=1;if(on.forceful){bonus+=dice*(Number(on.forceful)===2?2:1);nt.push('forceful +'+dice*(Number(on.forceful)===2?2:1)+' damage');}if(on.twin){bonus+=dice;nt.push('twin +'+dice+' damage');}if(on.backstabber){bonus+=1;nt.push('backstabber +1 precision');}if(T.indexOf('kickback')>=0)nt.push('kickback +1 damage');
     out=dice+'d'+mm[2]+(bonus?sga(bonus):'')+' '+mm[3];}
-  return {atk,dmg:out.trim()};}
+  return {atk,dmg:out.trim(),nt};}
 
 /* ================= html helpers ================= */
 const optList=(arr,val)=>arr.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(val)?' selected':'')+'>'+esc(l)+'</option>';}).join('');
@@ -591,14 +619,29 @@ function itemRow(x,i){
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
     '<div class="toolbar">'+(eq?'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Raise shield')+'</button>':'')+'<button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove</button></div></div>'+
     '<div class="itm-n">'+inp('items.'+i+'.u',x.u||'',{ph:'Uses, charges, notes (e.g. 3/5 charges)'})+'</div>'+(x.d?descBlock(x.d,x.n):'')+'</div>';}
+
+function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
+  const it=(c.items||[]).find(x=>x.k===kind&&x.n===nm);
+  if(it){it.loc='pack';return;}
+  const eq=(DATA.equipment&&DATA.equipment.items||[]).find(x=>x.k===kind&&x.n===nm);
+  const rec=eq?{n:eq.n,id:eq.id,q:1,b:eq.b,k:eq.k,pr:eq.pr,per:eq.per,l:eq.l,r:eq.r,d:eq.d,t:eq.t,loc:'pack',inv:false,u:''}:{n:nm,q:1,b:'',k:kind,loc:'pack',inv:false,u:'',t:trList(cur.t)};
+  if(kind==='armor'){rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;}
+  (c.items=c.items||[]).push(rec);}
+function wearFromList(c,it){stashWorn(c,it.k);
+  if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str,t:(it.t||[]).join(', '),on:{}};
+  else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||'',t:(it.t||[]).join(', ')};
+  const have=(c.items||[]).find(x=>x.k===it.k&&x.n===it.n);if(have)have.loc=it.k==='armor'?'worn':'held';
+  else{addItem(c,it,false,1,true);const n=c.items[c.items.length-1];if(n)n.loc=it.k==='armor'?'worn':'held';}}
 function pGear(c,d){
+  traitsReady();
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="rowx"><div>'+fld('Weapon',inp('weapons.'+i+'.n',w.n))+'</div>'+fld('Category',sel('weapons.'+i+'.cat',[['unarmed','Unarmed'],['simple','Simple'],['martial','Martial'],['advanced','Advanced']],w.cat,'data-r="1"'))+
     fld('Attribute',sel('weapons.'+i+'.abil',[['str','Str'],['dex','Dex']],w.abil||'str','data-r="1"'))+fld('Potency',inp('weapons.'+i+'.rune',w.rune||0,{type:'number',n:1,r:1,min:0,max:3}))+
     fld('Striking',sel('weapons.'+i+'.strike',[[0,'None'],[1,'Striking'],[2,'Greater'],[3,'Major']],w.strike||0,'data-t="n" data-r="1"'))+
     fld('Base damage',inp('weapons.'+i+'.dmg',w.dmg,{ph:'1d8 S',r:1}))+fld('Traits',inp('weapons.'+i+'.tr',w.tr,{r:1}))+'<div><span class="tag">Attack</span><br><b class="big">'+sg(x.atk)+'</b><br><small>'+esc(x.dmg)+'</small></div>'+
-    '<div class="toolbar" style="grid-column:1/-1">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Crit</button><button class="btn sm danger" data-act="del-weapon" data-i="'+i+'">Remove</button></div></div>';}).join('');
+    '<div class="toolbar" style="grid-column:1/-1">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Crit</button><button class="btn sm danger" data-act="del-weapon" data-i="'+i+'">Remove</button></div>'+
+    '<div style="grid-column:1/-1">'+trChips(w.tr)+trCond('weapons.'+i,w.on,w.tr,['sweep','backswing','twin','backstabber','parry'])+(x.nt&&x.nt.length?'<small class="muted">Applied: '+esc(x.nt.join(', '))+'</small>':'')+'</div></div>';}).join('');
   const q=GF.trim().toLowerCase();
   const match=x=>!q||((x.n||'')+' '+(x.k||'')+' '+((x.t||[]).join(' '))+' '+(x.u||'')).toLowerCase().indexOf(q)>=0;
   let shown=0;
@@ -607,11 +650,14 @@ function pGear(c,d){
     return '<h3>'+L[1]+' <small>· '+idx.length+' item'+(idx.length===1?'':'s')+(L[0]==='left'?'':' · '+Math.floor(tenths/10)+(tenths%10?' + '+tenths%10+'L':'')+' Bulk')+'</small></h3>'+idx.map(i=>itemRow(c.items[i],i)).join('');}).join('');
   const val=(c.items||[]).reduce((s,x)=>s+(x.pr!=null?Math.ceil(x.pr*(Number(x.q)||0)/(x.per||1)):0),0);
   const ar=c.armor;
-  return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Take off</button></span>')+
+  return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
     fld('Category',sel('armor.cat',[['unarmored','Unarmored'],['light','Light'],['medium','Medium'],['heavy','Heavy']],ar.cat,'data-r="1"'))+
     fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Potency rune',inp('armor.pot',ar.pot||0,{type:'number',n:1,r:1,min:0,max:3}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
     fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+
-    fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Put away</button></span>')+fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness',inp('shield.hardness',c.shield.hardness))+fld('Shield HP',inp('shield.hp',c.shield.hp))+'</div>'+
+    fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness',inp('shield.hardness',c.shield.hardness))+fld('Shield HP',inp('shield.hp',c.shield.hp))+'</div>'+
+    '<div class="grid" style="margin-top:8px">'+fld('Armor traits',inp('armor.t',ar.t||'',{ph:'comfort, flexible',r:1}))+fld('Shield traits',inp('shield.t',c.shield.t||'',{ph:'attached-to-shield',r:1}))+'</div>'+
+    ((ar.t||c.shield.t)?'<div class="trw">'+(ar.t?'<div><span class="tag">Armor</span>'+trChips(ar.t)+trCond('armor',ar.on,ar.t,['bulwark'])+'</div>':'')+(c.shield.t?'<div><span class="tag">Shield</span>'+trChips(c.shield.t)+'</div>':'')+'</div>':'')+
+    (trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).length?'<div class="note">Applied automatically from armor traits: '+trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).map(x=>x==='flexible'?'Flexible (no check penalty on Acrobatics and Athletics)':x==='noisy'?'Noisy (check penalty on Stealth even if your Strength is enough)':'Hindering (-5 Speed, minimum 5)').join('; ')+'.</div>':'')+
     '<div class="note">AC = 10 + Dex (up to the cap) + proficiency + item bonus. '+(ar.str!==''&&ar.str!=null?(d.strMet?'Your Strength meets the armor, so its check penalty is ignored and its Speed penalty is reduced by 5.':'Your Strength is below the armor requirement, so the check penalty and full Speed penalty apply.'):'')+'</div></section>'+
     '<section class="card"><h2>Weapons</h2>'+wp+'<div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="add-weapon">Add a blank weapon</button><button class="btn sm primary" data-act="pick-item" data-kind="weapon">Browse weapons</button></div>'+
     '<div class="note">Attack = attribute + proficiency + potency rune. Damage adds Strength for melee and thrown weapons and your weapon specialization'+(d.ws?' (active)':'')+'. Pick Dex yourself where finesse or ranged applies. The roll buttons apply the multiple attack penalty (−5, or −4 for agile weapons); they know nothing about conditions or your target.</div></section>'+
@@ -864,18 +910,20 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTi
 
 /* ================= actions ================= */
 function pickFeat(it,spec){const c=cur();if(spec.slot){c.feats[spec.slot]=it.n;c.featIds[spec.slot]=it.id;}else if(spec.xi!=null){c.extraFeats[spec.xi].n=it.n;}save();closePk();renderAll();}
-function addItem(c,it,buy,qty){
+function addItem(c,it,buy,qty,quiet){
   const q=qty||1;const per=it.per||1;const cost=Math.ceil(it.pr*q/per);
   if(buy){const have=coinCp(c.coin);if(have<cost){toast('Not enough coin: '+money(cost)+' needed, you have '+money(have)+'.');return false;}
     const left=have-cost;c.coin={pp:0,gp:Math.floor(left/100),sp:Math.floor(left%100/10),cp:left%10};}
   const rec={n:it.n,id:it.id,q:q,b:it.b,k:it.k==='equipment'?'':it.k,pr:it.pr,per:it.per,l:it.l,r:it.r,d:it.d,loc:'pack',inv:false,u:''};
   ['cat','dmg','grp','ac','dex','chk','spd','str','hard','hp','rng','hands'].forEach(f=>{if(it[f]!=null)rec[f]=it[f];});rec.t=it.t;
   const ex=(c.items||[]).find(x=>x.id===it.id&&x.n===it.n);if(ex)ex.q=(Number(ex.q)||0)+q;else c.items.push(rec);
+  if(quiet)return true;
   save();renderAll();toast((buy?'Bought ':'Added ')+it.n+(buy?' for '+money(cost):''));return true;}
 function equipItem(c,i){const x=c.items[i];if(!x)return;
   if(x.k==='armor')x.loc='worn';else if(x.k==='shield'||x.k==='weapon')x.loc='held';
-  if(x.k==='armor'){c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:0,dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str};}
-  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||''};}
+  if(x.k==='armor'||x.k==='shield'){const was=x;stashWorn(c,x.k);was.loc=x.k==='armor'?'worn':'held';}
+  if(x.k==='armor'){c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:0,dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str,t:(x.t||[]).join(', '),on:{}};}
+  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||'',t:(x.t||[]).join(', ')};}
   else if(x.k==='weapon'){const tr=(x.t||[]).join(', ');const fin=(x.t||[]).indexOf('finesse')>=0||(x.rng&&!(x.t||[]).some(t=>/thrown/.test(t)));
     c.weapons.push({n:x.n,cat:x.cat||'simple',abil:fin?'dex':'str',rune:0,strike:0,dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
   save();renderAll();toast('Equipped '+x.n);}
@@ -1021,7 +1069,7 @@ $('#pk').addEventListener('click',e=>{
   const b=e.target.closest('[data-pkpick]');if(!b||!PK)return;const it=PK.list[Number(b.dataset.pkpick)];const c=cur(),s=PK.spec;
   if(PK.mode==='feat')pickFeat(it,s);
   else if(PK.mode==='spell'){c.spells.push({id:it.id,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
-  else if(PK.mode==='item'&&s.wear){if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str};else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||''};save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
+  else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
   else if(PK.mode==='creature'){if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
@@ -1060,8 +1108,8 @@ document.addEventListener('click',e=>{
   else if(act==='del-weapon'){c.weapons.splice(i,1);}
   else if(act==='add-item'){c.items=(c.items||[]).concat([{n:'',q:1,b:0}]);}
   else if(act==='del-item'){c.items.splice(i,1);}
-  else if(act==='clear-armor'){c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''};}
-  else if(act==='clear-shield'){c.shield={n:'',bonus:2,hardness:'',hp:''};}
+  else if(act==='clear-armor'){stashWorn(c,'armor');c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:'',t:'',on:{}};}
+  else if(act==='clear-shield'){stashWorn(c,'shield');c.shield={n:'',bonus:2,hardness:'',hp:'',t:''};}
   else if(act==='equip'){equipItem(c,i);return;}
   else if(act==='del-spell'){c.spells.splice(i,1);}
   else if(act==='add-pet'){c.pets=(c.pets||[]).concat([normPet({k:b.dataset.k||'Animal companion'})]);}
