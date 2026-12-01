@@ -41,3 +41,13 @@ The game data in `data/` is extracted from the [Foundry VTT Pathfinder 2e system
 The application code is by the repository owner. No license has been chosen for it yet, so by default all rights are reserved; add a `LICENSE` file if you want others to reuse it.
 
 Pathfinder is a registered trademark of Paizo Inc.
+
+### Newer features
+- Automatic bonuses from feats and items, with a tooltip showing the source; situational ones are switches you flip on
+- Weapon and armor runes (potency, striking, resilient, property runes) with their effects on attacks, damage and saves
+- Feat prerequisite and level checks that warn without blocking you
+- Play tab: HP, temporary HP, hero points, dying, wounded, conditions, spell slots, focus points and a Rest button
+- Rollers for skills, saves and initiative, with fortune/misfortune and a roll log
+- Level-up wizard that shows what the next level gives you
+- Backups: download as JSON, a share link, and a weekly reminder; the browser is asked to keep your data
+- Undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z)

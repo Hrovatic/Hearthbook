@@ -191,6 +191,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
       <label class="f" style="flex-direction:row;align-items:center;gap:6px"><span>Character</span><select id="charSel" style="width:auto;max-width:200px"></select></label>
       <button class="btn primary" data-act="new">New</button>
       <button class="btn" data-act="dup">Duplicate</button>
+      <button class="btn" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="btn" data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
     </div>
   </header>
   <div class="strip" id="strip"></div>
@@ -243,7 +244,30 @@ const sga=n=>n>=0?'+'+n:'-'+Math.abs(n);
 const title=s=>String(s||'').split(/[-_ ]/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.chars))db=Object.assign(db,d);}}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
+let HIST={u:[],r:[],last:null,t:0};
+function save(){let j;try{j=JSON.stringify(db);}catch(e){return;}
+  if(HIST.last!==null&&j!==HIST.last){const now=Date.now();if(!HIST.u.length||now-HIST.t>800){HIST.u.push(HIST.last);if(HIST.u.length>60)HIST.u.shift();}HIST.t=now;HIST.r=[];}
+  HIST.last=j;try{localStorage.setItem(KEY,j);}catch(e){}}
+function histGo(dir){const from=dir<0?HIST.u:HIST.r,to=dir<0?HIST.r:HIST.u;if(!from.length){toast(dir<0?'Nothing to undo.':'Nothing to redo.');return;}
+  to.push(HIST.last);const j=from.pop();try{db=JSON.parse(j);}catch(e){return;}HIST.last=j;HIST.t=0;try{localStorage.setItem(KEY,j);}catch(e){}
+  if(!db.chars.some(c=>c.id===db.cur))db.cur=db.chars[0]&&db.chars[0].id;renderAll();toast(dir<0?'Undone.':'Redone.');}
+/* backup, share link */
+const DAY=864e5;
+function stamp(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function downloadBackup(all){const c=cur();const data=all?{chars:db.chars}:c;const nm=all?'hearthbook-all':'hearthbook-'+String(c.name||'character').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=nm+'-'+stamp()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  if(all){db.bk=Date.now();db.snz=0;save();}toast('Backup saved to your downloads.');}
+const b64u=u8=>{let t='';u8.forEach(b=>t+=String.fromCharCode(b));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const r=atob(t),u=new Uint8Array(r.length);for(let i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u;};
+async function zip(u8,mode){const st=new Blob([u8]).stream().pipeThrough(mode==='c'?new CompressionStream('deflate-raw'):new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer());}
+async function shareLink(){if(typeof CompressionStream==='undefined'){toast('This browser cannot make share links. Use the JSON export.');return '';}
+  const c=JSON.parse(JSON.stringify(cur()));const z=await zip(new TextEncoder().encode(JSON.stringify(c)),'c');
+  return location.origin+location.pathname+'#share='+b64u(z);}
+async function readShare(h){try{const z=await zip(unb64u(h),'d');const x=JSON.parse(new TextDecoder().decode(z));return x&&typeof x==='object'&&x.name!==undefined?x:null;}catch(e){return null;}}
+function backupBanner(){const last=db.bk||0,snz=db.snz||0,now=Date.now();if(!db.chars.length)return '';
+  if(now-last<7*DAY||now<snz)return '';
+  return '<div class="card" style="border-color:var(--warn,#c90)"><b>Back up your characters.</b> They live only in this browser. '+(last?'Your last backup was '+Math.floor((now-last)/DAY)+' days ago.':'You have not saved a backup yet.')+
+    ' <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" data-act="bk-all">Download backup</button><button class="btn sm" data-act="bk-snooze">Remind me in a week</button></div></div>';}
 const cur=()=>db.chars.find(c=>c.id===db.cur)||db.chars[0];
 function customAnc(){return {id:'custom',n:'Custom ancestry',hp:8,size:'med',spd:25,b:['free','free'],f:[],vis:'',lang:['common'],xl:[],xlc:0,t:[],d:'',lg:0};}
 function customCls(){return {id:'custom',n:'Custom class',hp:8,key:A.slice(),sk:3,fixed:[],per:1,sv:[1,1,1],w:[1,1,0,0],a:[1,0,0,0],cast:0,
@@ -620,7 +644,7 @@ function pDefenses(c,d){
     '<div class="stat"><b>'+d.hp+'</b><span>Hit points</span></div><div class="stat"><b>'+d.ac+'</b><span>Armor Class</span></div>'+
     cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><span class="tag">Roll</span>'+[['Fortitude',d.fort],['Reflex',d.ref],['Will',d.will],['Perception',d.per],['Initiative',d.init]].map(x=>'<button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+x[0]+'" data-b="'+x[1]+'">'+x[0]+'</button>').join('')+'</div>'+
-    '<div class="toolbar" style="margin-top:8px"><span class="pill">Initiative '+sgn(d.init)+'</span><span class="muted"><small>Perception based</small></span></div>'+
+    '<div class="toolbar" style="margin-top:8px"><button class="btn sm primary" data-act="levelup">Level up…</button><span class="pill">Initiative '+sgn(d.init)+'</span><span class="muted"><small>Perception based</small></span></div>'+
     '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
     '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details>'+fxCard(c,d)+'</section>';}
 function fxCard(c,d){
@@ -875,6 +899,25 @@ function pPets(c,d){
     '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button><button class="btn primary" data-act="pick-creature">Browse creatures and eidolons</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
     ((c.pets||[]).length?logCard():'')+rows;}
 
+
+/* ================= level-up wizard ================= */
+function openLevelUp(){const c=cur();const d=derive(c);const L=d.lvl;
+  if(L>=20){toast('You are already level 20.');return;}
+  const c2=JSON.parse(JSON.stringify(c));c2.level=L+1;let d2;try{d2=derive(c2);}catch(e){toast('Could not work out the next level.');return;}
+  const cls=d.cls,N=L+1,items=[];
+  const hpg=d2.hp-d.hp;items.push(['Hit points','+'+hpg+' ('+cls.hp+' class '+sga(d.mp.con)+' Constitution'+(d2.hpParts.length>d.hpParts.length||true?', plus any HP feats':'')+')',null]);
+  const nf=cls.ft.filter(f=>f.l===N).map(f=>f.n);if(nf.length)items.push(['New class features',nf.join(', '),'plan']);
+  const oldK={};d.slots.forEach(s=>oldK[s.k]=1);const ns=d2.slots.filter(s=>!oldK[s.k]);if(ns.length)items.push(['New feat slots',ns.map(s=>s.t+' feat (level '+s.l+')').join(', '),'feats']);
+  if(cls.lv.ski.indexOf(N)>=0)items.push(['Skill increase','Choose a skill to raise (expert needs level 3, master 7, legendary 15)','skills']);
+  if([5,10,15,20].indexOf(N)>=0)items.push(['Attribute boosts','Four boosts, each to a different attribute','abil']);
+  const pr=cls.prog.filter(x=>x.l===N).map(x=>RLABEL[x.k]+' → '+RK[x.r]);if(pr.length)items.push(['Proficiency changes',Array.from(new Set(pr)).join(', '),'prof']);
+  if(c.cast&&Math.ceil(N/2)>Math.ceil(L/2))items.push(['Spells','You can now use rank '+Math.ceil(N/2)+' spell slots; check your class table for slot counts','spells']);
+  const dac=d2.ac-d.ac,dsv=[d2.fort-d.fort,d2.ref-d.ref,d2.will-d.will],dper=d2.per-d.per;
+  items.push(['Numbers change','AC '+sga(dac)+', Fortitude '+sga(dsv[0])+', Reflex '+sga(dsv[1])+', Will '+sga(dsv[2])+', Perception '+sga(dper)+' (level plus any new proficiency)',null]);
+  PK={mode:'wiz'};const el=$('#pk');el.hidden=false;
+  el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">Level '+L+' → '+N+'</h2><button class="btn sm" data-pkclose="1">Close</button></div></div><div class="pkb">'+
+    items.map(x=>'<div class="prow"><div class="ph"><div><b>'+esc(x[0])+'</b><br><span>'+esc(x[1])+'</span></div>'+(x[2]?'<button class="btn sm" data-wiz="go" data-tab="'+x[2]+'">Open</button>':'')+'</div></div>').join('')+
+    '<p class="muted"><small>This is worked out from your class table and features. Items marked Open take you to where you make the choice; choose after you level up.</small></p><p><button class="btn primary" data-wiz="up">Level up to '+N+'</button></p></div></div>';}
 function pPlan(c,d){
   const cls=d.cls,rows=[];
   for(let L=1;L<=20;L++){
@@ -922,6 +965,8 @@ function pData(c,d){
     '<section class="card"><h2>Content</h2><label class="ck"><input type="checkbox" data-act-change="legacy"'+(db.legacy?' checked':'')+'> Also show Legacy versions that Remaster replaced (entries with no Remaster version always show, tagged Legacy)</label>'+
     '<p class="muted">Loaded: '+R.ancestries.length+' ancestries, '+R.heritages.length+' heritages, '+R.backgrounds.length+' backgrounds, '+R.classes.length+' classes, '+R.deities.length+' deities'+(DATA.feats?', '+DATA.feats.feats.length+' feats':'')+(DATA.spells?', '+DATA.spells.spells.length+' spells':'')+(DATA.equipment?', '+DATA.equipment.items.length+' items':'')+'. Feats, spells and equipment load when you first open their browsers.</p></section>'+
     '<section class="card"><h2>Export and import</h2><div class="toolbar" style="margin-bottom:10px"><button class="btn" data-act="export-one">Show this character as JSON</button><button class="btn" data-act="export-all">Show all characters</button><button class="btn" data-act="copy-json">Copy JSON</button></div>'+
+    '<div class="toolbar" style="margin-bottom:10px"><button class="btn primary" data-act="bk-one">Download this character (.json)</button><button class="btn primary" data-act="bk-all">Download all characters</button><button class="btn" data-act="share">Make share link</button></div>'+
+    '<p class="muted"><small>'+(db.bk?'Last full backup: '+new Date(db.bk).toLocaleDateString()+'. ':'No full backup yet. ')+'A share link holds the whole character inside the address, so anyone with it can import a copy; nothing is uploaded anywhere. Keep backups: browsers can clear site data.</small></p><input id="shr" readonly style="display:none" aria-label="Share link">'+
     '<textarea id="json" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="JSON appears here. Paste JSON here to import."></textarea>'+
     '<div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="import">Import pasted JSON</button><label class="btn">Import from file<input id="file" type="file" accept=".json,application/json" hidden></label><span id="impMsg" class="muted"></span></div></section>'+
     '<section class="card"><h2>Where the rules data comes from</h2><ul>'+
@@ -1065,7 +1110,7 @@ function renderSide(){try{const c=cur(),d=derive(c);renderStrip(c,d);renderTabs(
 function renderAll(){
   const c=cur();let d;
   try{d=derive(c);const a=document.activeElement,fp=a&&a.dataset?a.dataset.p:null;
-    renderStrip(c,d);renderTabs(d);renderSel();$('#panel').innerHTML=PANELS[tab](c,d);
+    renderStrip(c,d);renderTabs(d);renderSel();$('#panel').innerHTML=backupBanner()+PANELS[tab](c,d);
     if(fp){const e=document.querySelector('[data-p="'+fp.replace(/"/g,'\\"')+'"]');if(e&&e.focus)try{e.focus({preventScroll:true});}catch(x){}}}
   catch(e){console.error(e);$('#panel').innerHTML='<div class="card"><h2>Something broke</h2><p>'+esc(e.message)+'</p><p class="muted">Your characters are safe. Try another tab or reload.</p></div>';}}
 
@@ -1194,6 +1239,8 @@ $('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.d
 $('#pk').addEventListener('click',e=>{
   if(e.target===$('#pk')||e.target.closest('[data-pkclose]')){closePk();return;}
   if(e.target.closest('[data-pkmore]')){PK.show+=60;pkRender();return;}
+  const wz=e.target.closest('[data-wiz]');if(wz&&PK&&PK.mode==='wiz'){const c=cur();if(wz.dataset.wiz==='up'){c.level=Math.min(20,(Number(c.level)||1)+1);save();closePk();renderAll();toast('Now level '+c.level+'. Use the Open buttons to make your choices.');}
+    else{tab=wz.dataset.tab;c.level=c.level;closePk();renderAll();}return;}
   const b=e.target.closest('[data-pkpick]');if(!b||!PK)return;const it=PK.list[Number(b.dataset.pkpick)];const c=cur(),s=PK.spec;
   if(PK.mode==='feat')pickFeat(it,s);
   else if(PK.mode==='spell'){c.spells.push({id:it.id,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
@@ -1203,13 +1250,22 @@ $('#pk').addEventListener('click',e=>{
   else if(PK.mode==='creature'){if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
   else{c.bgId=it.id;c.bgName=it.n;c.bgSkill=it.sk.length===1?it.sk[0]:(it.sk.indexOf(c.bgSkill)>=0?c.bgSkill:'');c.bgLore=(it.lore[0]||'').replace(/ Lore$/,'');c.bgFeat=it.feat||'';c.bgA=it.b[0]&&it.b[0].length===1?it.b[0][0]:'';c.bgB='';save();closePk();renderAll();}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!t.readOnly)return;e.preventDefault();histGo(e.shiftKey?1:-1);}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;e.preventDefault();histGo(1);}});
 document.addEventListener('click',e=>{
   if($('#pk').contains(e.target))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{history.replaceState(null,'','#'+tab);}catch(x){}renderAll();return;}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,c=cur(),i=parseInt(b.dataset.i,10),d=derive(c);
   if(act==='pick-creature'){need('companion').then(()=>openPk('creature',{lvl:d.lvl},'creatures','Creatures and eidolons'));return;}
   if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Property runes for '+(b.dataset.k==='weapon'?'a weapon':'armor'));return;}
+  if(act==='levelup'){openLevelUp();return;}
+  if(act==='undo'){histGo(-1);return;}
+  if(act==='redo'){histGo(1);return;}
+  if(act==='bk-one'){downloadBackup(false);return;}
+  if(act==='bk-all'){downloadBackup(true);renderAll();return;}
+  if(act==='bk-snooze'){db.snz=Date.now()+7*DAY;save();renderAll();return;}
+  if(act==='share'){shareLink().then(u=>{if(!u)return;const i=$('#shr');if(i){i.style.display='block';i.value=u;i.select();}copyText(u,i||undefined);if(u.length>6000)toast('Long link ('+u.length+' characters); some apps may cut it off. Use a file for big characters.');});return;}
   if(act==='pick-bg'){openPk('bg',{},'rules','Choose a background');return;}
   if(act==='pick-feat'){const sp={ty:b.dataset.ty,level:Number(b.dataset.l),slot:b.dataset.k,anc:d.anc.id,cls:d.cls.id};openPk('feat',sp,'feats','Choose a '+b.dataset.ty+' feat (level '+b.dataset.l+')');return;}
   if(act==='pick-xfeat'){openPk('feat',{ty:'any',level:20,xi:i,anc:d.anc.id,cls:d.cls.id},'feats','Choose a feat');return;}
@@ -1315,7 +1371,11 @@ function boot(){
   if(!db.cur||!db.chars.some(c=>c.id===db.cur))db.cur=db.chars[0].id;
   const h0=location.hash.slice(1);if(PANELS[h0])tab=h0;
   $('#foot').innerHTML='Hearthbook is an unofficial fan tool. It is not published, endorsed, or specifically approved by Paizo. Rules content is © Paizo Inc. and is used under the <a href="https://paizo.com/orclicense" target="_blank" rel="noopener">ORC License</a> and Paizo\'s Community Use Policy; this tool is free to use and must stay free. Data prepared from the Foundry VTT Pathfinder 2e system (<a href="https://github.com/foundryvtt/pf2e" target="_blank" rel="noopener">foundryvtt/pf2e</a>). Full text links go to the <a href="https://2e.aonprd.com" target="_blank" rel="noopener">Archives of Nethys</a>. Pathfinder is a trademark of Paizo Inc. Characters are stored only in this browser.';
-  renderAll();}
+  save();HIST.u=[];HIST.r=[];
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+  renderAll();
+  if(/^#share=/.test(location.hash)){const h=location.hash.slice(7);readShare(h).then(x=>{history.replaceState(null,'',location.pathname);
+    if(!x){toast('That share link is damaged.');return;}if(confirm('Import "'+(x.name||'a character')+'" from this share link?')){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;save();renderAll();toast('Imported '+(c.name||'character'));}});}}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
 window.__hb={derive,cur,db:()=>db,DATA,IDX};
