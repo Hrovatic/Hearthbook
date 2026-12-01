@@ -103,6 +103,13 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .pkh .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .pkc{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
 .pkb{overflow:auto;padding:8px 14px 14px;flex:1}
+.sb{margin-top:6px;font-size:.92rem;display:grid;gap:3px}.sb .sbA{white-space:pre-line;margin-top:4px;padding-top:4px;border-top:1px dotted var(--line)}.sb span{margin-right:6px}
+.trs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tr{display:inline-block;max-width:100%}.tr summary{display:inline-block;cursor:pointer;background:var(--trait);color:var(--trait-ink);border:1px solid var(--gold);padding:1px 8px;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;list-style:none}.tr summary::-webkit-details-marker{display:none}.tr[open]{flex:1 1 100%}.tr .desc{background:var(--surface2);border:1px solid var(--line);padding:6px 10px;font-size:.88rem;margin-top:3px}.tr.plain{background:var(--surface2);color:var(--muted);border:1px solid var(--line);padding:1px 8px;font-size:.74rem;text-transform:uppercase}
+.tcond{display:grid;gap:4px;margin:6px 0}.trw{display:grid;gap:10px;margin-top:10px}
+.fxs{display:grid;gap:6px;max-height:420px;overflow:auto}.fxl{align-items:flex-start}
+.runes-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.warn-i{color:var(--warn);font-size:.85rem}
+.pr-ok{color:var(--ok);font-weight:700}.pr-bad{color:var(--bad);font-weight:700}.pr-q{color:var(--muted)}
+.stps{display:flex;flex-wrap:wrap;gap:10px}.stp{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--line);padding:4px 8px;border-radius:6px}.stp b{min-width:1.2em;text-align:center}.slr{margin:6px 0}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -184,6 +191,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
       <label class="f" style="flex-direction:row;align-items:center;gap:6px"><span>Character</span><select id="charSel" style="width:auto;max-width:200px"></select></label>
       <button class="btn primary" data-act="new">New</button>
       <button class="btn" data-act="dup">Duplicate</button>
+      <button class="btn" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="btn" data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
     </div>
   </header>
   <div class="strip" id="strip"></div>
@@ -211,7 +219,7 @@ const SIZE={tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Garg
 const XTRA={champion:{picks:1,pn:"your deity's skill",cast:'cha',trad:'divine'},cleric:{picks:1,pn:"your deity's skill",trad:'divine'},druid:{picks:1,pn:'your druidic order skill',trad:'primal'},
   fighter:{picks:1,pn:'Acrobatics or Athletics'},rogue:{picks:1,pn:'your racket skill'},sorcerer:{picks:2,pn:'your bloodline skills'},witch:{picks:1,pn:'your patron skill'},
   wizard:{trad:'arcane'},bard:{trad:'occult'},monk:{cast:'wis',trad:'divine'},ranger:{cast:'wis',trad:'primal'}};
-const TABS=[['basics','Hero'],['abil','Ability scores'],['skills','Skills'],['feats','Feats'],['prof','Proficiencies'],['spells','Spells'],['gear','Gear'],['pets','Companions'],['plan','Level plan'],['sheet','Sheet'],['data','Characters & data']];
+const TABS=[['basics','Hero'],['abil','Ability scores'],['skills','Skills'],['feats','Feats'],['prof','Proficiencies'],['spells','Spells'],['gear','Gear'],['play','Play'],['pets','Companions'],['plan','Level plan'],['sheet','Sheet'],['data','Characters & data']];
 const OLD_ANC={59:'dwarf',60:'elf',61:'gnome',62:'goblin',63:'halfling',64:'human',65:'leshy',66:'orc',0:'custom'};
 const OLD_CLS={56:'alchemist',57:'barbarian',32:'bard',58:'champion',33:'cleric',34:'druid',35:'fighter',60:'monk',36:'ranger',37:'rogue',62:'sorcerer',39:'wizard',38:'witch',0:'custom'};
 
@@ -236,7 +244,30 @@ const sga=n=>n>=0?'+'+n:'-'+Math.abs(n);
 const title=s=>String(s||'').split(/[-_ ]/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.chars))db=Object.assign(db,d);}}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
+let HIST={u:[],r:[],last:null,t:0};
+function save(){let j;try{j=JSON.stringify(db);}catch(e){return;}
+  if(HIST.last!==null&&j!==HIST.last){const now=Date.now();if(!HIST.u.length||now-HIST.t>800){HIST.u.push(HIST.last);if(HIST.u.length>60)HIST.u.shift();}HIST.t=now;HIST.r=[];}
+  HIST.last=j;try{localStorage.setItem(KEY,j);}catch(e){}}
+function histGo(dir){const from=dir<0?HIST.u:HIST.r,to=dir<0?HIST.r:HIST.u;if(!from.length){toast(dir<0?'Nothing to undo.':'Nothing to redo.');return;}
+  to.push(HIST.last);const j=from.pop();try{db=JSON.parse(j);}catch(e){return;}HIST.last=j;HIST.t=0;try{localStorage.setItem(KEY,j);}catch(e){}
+  if(!db.chars.some(c=>c.id===db.cur))db.cur=db.chars[0]&&db.chars[0].id;renderAll();toast(dir<0?'Undone.':'Redone.');}
+/* backup, share link */
+const DAY=864e5;
+function stamp(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function downloadBackup(all){const c=cur();const data=all?{chars:db.chars}:c;const nm=all?'hearthbook-all':'hearthbook-'+String(c.name||'character').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=nm+'-'+stamp()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  if(all){db.bk=Date.now();db.snz=0;save();}toast('Backup saved to your downloads.');}
+const b64u=u8=>{let t='';u8.forEach(b=>t+=String.fromCharCode(b));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const r=atob(t),u=new Uint8Array(r.length);for(let i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u;};
+async function zip(u8,mode){const st=new Blob([u8]).stream().pipeThrough(mode==='c'?new CompressionStream('deflate-raw'):new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer());}
+async function shareLink(){if(typeof CompressionStream==='undefined'){toast('This browser cannot make share links. Use the JSON export.');return '';}
+  const c=JSON.parse(JSON.stringify(cur()));const z=await zip(new TextEncoder().encode(JSON.stringify(c)),'c');
+  return location.origin+location.pathname+'#share='+b64u(z);}
+async function readShare(h){try{const z=await zip(unb64u(h),'d');const x=JSON.parse(new TextDecoder().decode(z));return x&&typeof x==='object'&&x.name!==undefined?x:null;}catch(e){return null;}}
+function backupBanner(){const last=db.bk||0,snz=db.snz||0,now=Date.now();if(!db.chars.length)return '';
+  if(now-last<7*DAY||now<snz)return '';
+  return '<div class="card" style="border-color:var(--warn,#c90)"><b>Back up your characters.</b> They live only in this browser. '+(last?'Your last backup was '+Math.floor((now-last)/DAY)+' days ago.':'You have not saved a backup yet.')+
+    ' <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" data-act="bk-all">Download backup</button><button class="btn sm" data-act="bk-snooze">Remind me in a week</button></div></div>';}
 const cur=()=>db.chars.find(c=>c.id===db.cur)||db.chars[0];
 function customAnc(){return {id:'custom',n:'Custom ancestry',hp:8,size:'med',spd:25,b:['free','free'],f:[],vis:'',lang:['common'],xl:[],xlc:0,t:[],d:'',lg:0};}
 function customCls(){return {id:'custom',n:'Custom class',hp:8,key:A.slice(),sk:3,fixed:[],per:1,sv:[1,1,1],w:[1,1,0,0],a:[1,0,0,0],cast:0,
@@ -248,7 +279,7 @@ function blank(){
   const c={id:uid(),name:'New hero',player:'',deity:'',notes:'',level:1,ancId:'human',customAnc:customAnc(),heritage:'',langs:[],langOther:'',clsId:'fighter',customCls:{n:'Custom class',hp:8,sk:3,cf1:true},
     bgId:'',bgName:'',bgSkill:'',bgLore:'',bgFeat:'',bgA:'',bgB:'',ancFree:[],free1:['','','',''],boosts:{5:[],10:[],15:[],20:[]},
     freeSkills:[],classPicks:[],lores:[],inc:{},feats:{},featIds:{},extraFeats:[],armor:{n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''},shield:{n:'',bonus:2,hardness:'',hp:''},
-    weapons:[],items:[],coin:{pp:0,gp:15,sp:0,cp:0},spells:[],sp:{slots:{},list:{},focus:''},pets:[],hpBonus:0,speedBonus:0,cond:[],sub:{},rankOv:{},cast:''};
+    weapons:[],items:[],coin:{pp:0,gp:15,sp:0,cp:0},spells:[],sp:{slots:{},list:{},focus:''},pets:[],play:{hp:null,tmp:0,hero:1,fcur:null,used:{},conds:[],uses:[]},hpBonus:0,speedBonus:0,cond:[],sub:{},rankOv:{},cast:''};
   classDefaults(c);return c;}
 function sample(){
   const c=blank();Object.assign(c,{name:'Wren (example)',notes:'Example character so you can see the builder working. Rename it or press New.',ancId:'elf',heritage:'Woodland Elf',clsId:'rogue',
@@ -272,6 +303,7 @@ function migrate(c){
   c.armor=Object.assign({n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''},c.armor||{});c.shield=c.shield||{n:'',bonus:2,hardness:'',hp:''};
   c.feats=c.feats||{};c.inc=c.inc||{};c.boosts=c.boosts||{5:[],10:[],15:[],20:[]};c.lores=c.lores||[];c.cond=c.cond||[];c.items=c.items||[];c.weapons=c.weapons||[];c.extraFeats=c.extraFeats||[];c.col=c.col||{tac:[],prep:[],app:[],prim:'',run:''};
   c.items.forEach(i=>{if(typeof i.b==='string'){const s=i.b.trim().toLowerCase();i.b=s==='l'?0.1:(parseFloat(s)||0);}});
+  c.play=Object.assign({hp:null,tmp:0,hero:1,fcur:null,used:{},conds:[],uses:[]},c.play||{});c.sp.fmax=c.sp.fmax==null?'':c.sp.fmax;
   c.pets=c.pets.map(normPet);c.bgId=c.bgId||'';c.cast=c.cast||'';return c;}
 
 /* ================= rules engine ================= */
@@ -323,14 +355,20 @@ function derive(c){
    const seen={};names.forEach(n=>{const k=String(n).toLowerCase().trim();const e=hm[k];if(e&&!seen[k]){seen[k]=1;const v=e[0]*lvl+e[1];if(v)P.push({l:n,v:v});}});
    const xb=parseInt(c.hpBonus,10)||0;if(xb)P.push({l:'Extra (manual)',v:xb});
    d.hpParts=P;d.hp=P.reduce((a,x)=>a+x.v,0);}
+  const FX=gatherFx(c,cls,lvl);d.fxRank=[];
+  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}};featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{if(['fortitude','reflex','will'].indexOf(e[0])>=0){const k={fortitude:'fort',reflex:'ref',will:'will'}[e[0]];if(d.R[k]&&e[1]>d.R[k].rank){d.R[k].rank=e[1];d.fxRank.push(n+': '+e[0]+' '+RK[e[1]]);}}});});}
   const ar=c.armor;const strMet=(ar.str===''||ar.str==null||mp.str>=Number(ar.str));
   d.strMet=strMet;d.chk=strMet?0:(Number(ar.chk)||0);
   let sp=Number(ar.spd)||0;if(strMet&&sp<0)sp=Math.min(0,sp+5);
+  const AT=trList(ar.t).map(trSlug).map(trBase);d.chkFull=Number(ar.chk)||0;
   d.speed=Math.max(0,anc.spd+sp+(parseInt(c.speedBonus,10)||0));
+  if(AT.indexOf('hindering')>=0&&d.speed>0)d.speed=Math.max(5,d.speed-5);
   const cap=(ar.dexCap===''||ar.dexCap==null)?99:Number(ar.dexCap);
   d.ac=10+Math.min(m.dex,cap)+prof(d.R['a.'+ar.cat].rank)+(Number(ar.bonus)||0)+(Number(ar.pot)||0);
+  const parry=(c.weapons||[]).some(w=>w.on&&w.on.parry&&trList(w.tr).map(trSlug).map(trBase).indexOf('parry')>=0);
+  if(parry)d.ac+=1;d.parry=parry;
   d.acShield=d.ac+(Number(c.shield.bonus)||0);
-  d.per=m.wis+prof(d.R.per.rank);d.fort=m.con+prof(d.R.fort.rank);d.ref=m.dex+prof(d.R.ref.rank);d.will=m.wis+prof(d.R.will.rank);
+  d.per=m.wis+prof(d.R.per.rank);d.fort=m.con+prof(d.R.fort.rank);d.bulwark=!!(ar.on&&ar.on.bulwark&&AT.indexOf('bulwark')>=0);d.ref=(d.bulwark?3:m.dex)+prof(d.R.ref.rank);d.will=m.wis+prof(d.R.will.rank);
   d.cdc=10+(m[c.keyAttr]||0)+prof(d.R.cdc.rank);
   if(c.cast){d.spAtk=m[c.cast]+prof(d.R.spell.rank);d.spDc=10+d.spAtk;}
   // skills
@@ -352,10 +390,26 @@ function derive(c){
     if(nx>4)ok=false;else if((nx>=2&&l<3)||(nx>=3&&l<7)||(nx>=4&&l<15))ok=false;
     if(!ok)W.push({t:'skills',m:s+' cannot reach '+RK[Math.min(nx,4)]+' at level '+l+'.'});
     rk[s]=Math.min(4,nx);d.incInfo[l]={s,rank:rk[s],ok};});
+  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}};featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(n+': '+nm+' '+RK[e[1]]);}});});}
   d.skills=[];
-  SK.forEach(([n,k])=>{const pen=(k==='str'||k==='dex')?d.chk:0;d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
+  SK.forEach(([n,k])=>{let pen=(k==='str'||k==='dex')?d.chk:0;if(pen&&AT.indexOf('flexible')>=0&&(n==='Acrobatics'||n==='Athletics'))pen=0;if(n==='Stealth'&&AT.indexOf('noisy')>=0)pen=-Math.abs(d.chkFull);d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
   Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>d.skills.push({n:s,k:'int',r:rk[s],pen:0,mod:m.int+prof(rk[s])}));
   d.rk=rk;
+  {const on=c.fx||{};const list=FX.auto.concat(FX.cond.filter(e=>on[e.key]).map(e=>Object.assign({},e,{src:e.src+' (when: '+e.when+')'})));
+   const S=stackFx(list);d.fx=S;d.fxCond=FX.cond;d.fxAuto=FX.auto;
+   const T=k=>S[k]?S[k].total:0;
+   d.ac+=T('ac');d.acShield+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
+   d.speed=Math.max(0,d.speed+T('land-speed'));d.init=d.per+T('initiative');
+   d.skills.forEach(x=>{const k=x.n.toLowerCase();if(S[k]){x.mod+=S[k].total;x.fx=S[k].total;}});}
+  // conditions of the character: status penalties (only the worst status penalty applies to any one roll)
+  {const cv=id=>{const x=((c.play&&c.play.conds)||[]).find(y=>y.id===id);return x?(x.v==null?1:x.v):0;};
+   const all=Math.max(cv('frightened'),cv('sickened')),sp={str:cv('enfeebled'),dex:cv('clumsy'),con:cv('drained'),int:cv('stupefied'),wis:cv('stupefied'),cha:cv('stupefied')};
+   const pen=a=>-Math.max(all,sp[a]||0);d.cpen=pen;d.condAny=!!(all||Object.keys(sp).some(k=>sp[k]));
+   if(d.condAny){const ap=(k,a)=>{d[k]+=pen(a);};ap('ac','dex');d.acShield+=pen('dex');ap('fort','con');ap('ref','dex');ap('will','wis');ap('per','wis');d.init+=pen('wis');ap('cdc',c.keyAttr||'str');
+     if(d.spAtk!=null){d.spAtk+=pen(c.cast||'int');d.spDc+=pen(c.cast||'int');}
+     d.skills.forEach(x=>{const q=pen(x.k);if(q){x.mod+=q;x.cp=q;}});}
+   d.drained=cv('drained');d.dyingV=cv('dying');d.woundedV=cv('wounded');d.doomedV=cv('doomed');
+   if(d.drained){d.hp=Math.max(1,d.hp-d.drained*lvl);d.hpParts.push({l:'Drained '+d.drained+' x level '+lvl,v:-d.drained*lvl});}}
   // languages
   d.langFixed=anc.lang.slice();d.langN=Math.max(0,m1.int)+Math.max(0,mp.int-m1.int)+(anc.xlc||0);
   // feat slots straight from the class tables in the data
@@ -366,6 +420,9 @@ function derive(c){
   lv.gen.forEach(l=>{if(l<=lvl)S.push({k:'gen-'+l,t:'General',l,ty:'general'});});
   const order={Class:0,Ancestry:1,Skill:2,General:3};S.sort((a,b)=>a.l-b.l||order[a.t]-order[b.t]);d.slots=S;
   const open=S.filter(s=>!(c.feats||{})[s.k]).length;if(open)W.push({t:'feats',m:open+' feat slot(s) are empty.'});
+  {const F=featIdx();if(F){d.slots=S;S.forEach(sl=>{const nm=(c.feats||{})[sl.k];if(!nm)return;const f=F[String(nm).toLowerCase()];if(!f)return;
+      if(f.l>sl.l)W.push({t:'feats',m:nm+' is a level '+f.l+' feat but the slot is level '+sl.l+'.'});
+      const bad=prereqs(c,d,f).filter(x=>x.r==='bad');if(bad.length)W.push({t:'feats',m:nm+': prerequisite not met ('+bad.map(x=>x.t).join('; ')+').'});});}}
   // weapon specialization (damage) from class features
   let ws=0;cls.ft.forEach(f=>{if(f.l<=lvl&&/Weapon Specialization/.test(f.n))ws=Math.max(ws,/Greater/.test(f.n)?2:1);});d.ws=ws;
   // bulk
@@ -375,13 +432,79 @@ function derive(c){
   d.bulkT=t;d.bulk=Math.floor(t/10);d.bulkL=t%10;d.enc=5+mp.str;d.maxB=10+mp.str;
   if(t>(d.maxB*10))W.push({t:'gear',m:'Over your maximum Bulk.'});else if(t>d.enc*10)W.push({t:'gear',m:'You are encumbered (more than '+d.enc+' Bulk).'});
   return d;}
+
+/* ================= trait descriptions and conditional trait effects ================= */
+const trSlug=t=>String(t||'').toLowerCase().replace(/\s*ft\.?/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const trList=v=>(Array.isArray(v)?v:String(v||'').split(',')).map(x=>String(x).trim()).filter(Boolean);
+const trBase=s=>s.replace(/-(d\d+|\d+|p|s|b|ps|bps)$/,'').replace(/-(d\d+|\d+)$/,'');
+let TRLOAD=false;
+function traitsReady(){const R=!!(DATA.companion&&DATA.companion.traits);if(!R&&!TRLOAD){TRLOAD=true;need('companion').then(()=>{TRLOAD=false;if(tab==='gear')renderAll();}).catch(()=>{TRLOAD=false;});}return R;}
+// effects that can be switched on and off: [label of the switch, what it does]
+const TR_COND={sweep:['Sweep: attacked a different target this turn','+1 circumstance to attack'],backswing:['Backswing: your last attack this turn missed','+1 circumstance to attack'],
+  twin:['Twin: already attacked with a twin weapon of the same type this turn','+ damage equal to the number of dice'],backstabber:['Backstabber: target is off-guard','+1 precision damage'],
+  parry:['Parry: weapon held defensively (Parry action)','+1 circumstance to AC'],bulwark:['Bulwark: Reflex save against a damaging effect','+3 instead of Dex on that save']};
+function trChips(list){const T=(DATA.companion&&DATA.companion.traits)||{};const L=trList(list);if(!L.length)return '';
+  return '<div class="trs">'+L.map(raw=>{const s=trSlug(raw),t=T[s]||T[trBase(s)];return t?'<details class="tr"><summary>'+esc(t[0])+'</summary><div class="desc">'+esc(t[1])+'</div></details>':'<span class="tr plain">'+esc(raw)+'</span>';}).join('')+'</div>';}
+function trCond(path,on,list,extra){const L=trList(list).map(trSlug).map(trBase);const out=[];
+  Object.keys(TR_COND).forEach(k=>{if(L.indexOf(k)>=0&&(extra||[]).indexOf(k)>=0)out.push('<label class="ck"><input type="checkbox" data-p="'+path+'.on.'+k+'" data-r="1"'+((on||{})[k]?' checked':'')+'> '+esc(TR_COND[k][0])+' <small class="muted">('+esc(TR_COND[k][1])+')</small></label>');});
+  if(L.indexOf('forceful')>=0)out.push('<label class="ck">Forceful <select data-p="'+path+'.on.forceful" data-t="n" data-r="1" style="width:auto"><option value="0">not active</option><option value="1"'+((on||{}).forceful==1?' selected':'')+'>2nd attack this turn</option><option value="2"'+((on||{}).forceful==2?' selected':'')+'>3rd or later attack</option></select> <small class="muted">(+ damage equal to the number of dice, doubled from the 3rd attack)</small></label>');
+  return out.length?'<div class="tcond"><span class="tag">When it applies</span>'+out.join('')+'</div>':'';}
+
+/* ================= bonuses read from feats, class features and invested items ================= */
+function featNames(c,cls,lvl){const n=[];Object.keys(c.feats||{}).forEach(k=>{if(c.feats[k])n.push(c.feats[k]);});if(c.bgFeat)n.push(c.bgFeat);(c.extraFeats||[]).forEach(e=>{if(e&&e.n)n.push(e.n);});
+  (cls.ft||[]).forEach(f=>{if(f.l<=lvl)n.push(f.n);});return n;}
+const SKSEL={};['Acrobatics','Arcana','Athletics','Crafting','Deception','Diplomacy','Intimidation','Medicine','Nature','Occultism','Performance','Religion','Society','Stealth','Survival','Thievery'].forEach(x=>SKSEL[x.toLowerCase()]=x);
+function gatherFx(c,cls,lvl){const fm=(DATA.rules&&DATA.rules.fm)||null;if(!fm)return {auto:[],cond:[]};
+  const auto=[],cond=[],seen={};
+  featNames(c,cls,lvl).forEach(n=>{const k=String(n).toLowerCase().trim();if(seen[k])return;seen[k]=1;
+    (fm.feats[k]||[]).forEach(e=>auto.push({sel:e[0],v:e[1],t:e[2],src:n}));
+    (fm.cond[k]||[]).forEach((e,i)=>cond.push({sel:e[0],v:e[1],t:e[2],src:n,when:e[4],key:k.replace(/[^a-z0-9]+/g,'_')+'_'+i}));});
+  (c.items||[]).forEach(x=>{if((x.loc||'pack')==='left')return;const k=String(x.n||'').toLowerCase().trim();const e=fm.items[k];if(!e)return;
+    const needInv=(x.t||[]).indexOf('invested')>=0;if(needInv?!x.inv:x.loc!=='worn')return;e.forEach(y=>auto.push({sel:y[0],v:y[1],t:y[2],src:x.n+' (item)'}));});
+  const ar=c.armor||{};const RN=(DATA.rules&&DATA.rules.runes)||{armor:[],weapon:[]};
+  const res=Number(ar.res)||0;if(res)['fortitude','reflex','will'].forEach(s=>auto.push({sel:s,v:res,t:'item',src:'Resilient rune (+'+res+')'}));
+  (ar.prn||[]).forEach(n=>{const r=RN.armor.find(x=>x.n===n);if(r&&r.fx)r.fx.forEach(e=>auto.push({sel:e[0],v:e[1],t:e[2],src:n+' rune'}));});
+  return {auto,cond};}
+function stackFx(list){ // returns {sel:{total,parts}} following PF2e typing: best bonus and worst penalty of each type, untyped add up
+  const g={};list.forEach(e=>{const sels=e.sel==='saving-throw'?['fortitude','reflex','will']:[e.sel];sels.forEach(s=>{(g[s]=g[s]||[]).push(e);});});
+  const out={};Object.keys(g).forEach(s=>{const byT={};g[s].forEach(e=>{const t=e.t||'untyped';(byT[t]=byT[t]||[]).push(e);});let total=0;const parts=[];
+    Object.keys(byT).forEach(t=>{const L=byT[t];if(t==='untyped'){L.forEach(e=>{total+=e.v;parts.push({src:e.src,v:e.v,t,on:1});});return;}
+      const pos=L.filter(e=>e.v>0).sort((a,b)=>b.v-a.v),neg=L.filter(e=>e.v<0).sort((a,b)=>a.v-b.v);
+      pos.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});neg.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});});
+    out[s]={total,parts};});return out;}
+
+/* ================= feat prerequisites ================= */
+let FIDX=null;
+function featIdx(){if(!DATA.feats)return null;if(!FIDX||FIDX.n!==DATA.feats.feats.length){FIDX={n:DATA.feats.feats.length,m:{}};DATA.feats.feats.forEach(f=>{const k=f.n.toLowerCase();if(!FIDX.m[k]||f.lg===0)FIDX.m[k]=f;});}return FIDX.m;}
+const RANKN={untrained:0,trained:1,expert:2,master:3,legendary:4};
+function prereqEval(d,names,txt){ // returns 'ok','bad' or '?'
+  const t=String(txt||'').trim(),F=featIdx()||{};const have=names;
+  const one=(x)=>{x=x.trim().replace(/^and /,'');const m=/^(untrained|trained|expert|master|legendary) in (.+)$/i.exec(x);
+    if(m){const need=RANKN[m[1].toLowerCase()];const parts=m[2].split(/\s*(?:,|\bor\b|\band\b)\s*/i).filter(Boolean);
+      const get=n=>{const nn=n.trim();const k=/^fortitude/i.test(nn)?'fort':/^reflex/i.test(nn)?'ref':/^will/i.test(nn)?'will':/^perception/i.test(nn)?'per':null;
+        if(k)return d.R[k]?d.R[k].rank:null;const sk=Object.keys(d.rk||{}).concat(SK.map(a=>a[0]));const key=SK.map(a=>a[0]).find(a=>a.toLowerCase()===nn.toLowerCase());if(key)return (d.rk||{})[key]||0;
+        if(/ lore$/i.test(nn)){const lk=Object.keys(d.rk||{}).find(a=>a.toLowerCase()==='lore: '+nn.toLowerCase().replace(/ lore$/,''));return lk?d.rk[lk]:0;}return null;};
+      const vals=parts.map(get);if(vals.some(v=>v==null))return '?';const isOr=/\bor\b/i.test(m[2]);return (isOr?vals.some(v=>v>=need):vals.every(v=>v>=need))?'ok':'bad';}
+    const alts=x.split(/\s+or\s+/i);const known=alts.map(a=>F[a.trim().toLowerCase()]?a.trim().toLowerCase():null);
+    if(known.every(Boolean))return known.some(a=>have.indexOf(a)>=0)?'ok':'bad';
+    return '?';};
+  const r=one(t);return r;}
+function prereqs(c,d,f){if(!f||!f.p||!f.p.length)return [];const names=featNames(c,d.cls,d.lvl).map(n=>String(n).toLowerCase().trim());
+  return f.p.map(x=>({t:x,r:prereqEval(d,names,x)}));}
+const prMark=r=>r==='ok'?'<span class="pr-ok" title="Met">✓</span>':r==='bad'?'<span class="pr-bad" title="Not met">✗</span>':'<span class="pr-q" title="Check by hand">?</span>';
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
-  const atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);
+  const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
+  let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];if(d.cpen&&d.condAny&&d.cpen(ab)){atk+=d.cpen(ab);nt.push('condition '+d.cpen(ab));}
+  if(on.sweep){atk+=1;nt.push('sweep +1');}if(on.backswing){atk+=1;nt.push('backswing +1');}
+  if(T.indexOf('kickback')>=0&&d.m.str<2){atk-=2;nt.push('kickback -2 (Str below +2)');}
   let dmg=w.dmg||'';const mm=/^(\d+)d(\d+)\s*(.*)$/.exec(dmg);let out=dmg;
-  if(mm){const dice=Number(mm[1])+(Number(w.strike)||0);const melee=!/ranged|volley|propulsive/.test(w.tr||'')&&!w.rng;const thrown=/thrown/.test(w.tr||'');
-    let bonus=(melee||thrown)?d.m.str:0;if(d.ws&&r>=2)bonus+=({2:2,3:3,4:4}[r])*(d.ws===2?2:1);
+  if(mm){const dice=Number(mm[1])+(Number(w.strike)||0);const ranged=!!w.rng||/ranged|volley/.test(w.tr||'')||T.indexOf('propulsive')>=0;const melee=!ranged;const thrown=T.indexOf('thrown')>=0;
+    let bonus=(melee||thrown)?d.m.str:0;if(T.indexOf('propulsive')>=0)bonus+=d.m.str>0?Math.floor(d.m.str/2):d.m.str;
+    if(d.ws&&r>=2)bonus+=({2:2,3:3,4:4}[r])*(d.ws===2?2:1);
+    if(T.indexOf('kickback')>=0)bonus+=1;if(on.forceful){bonus+=dice*(Number(on.forceful)===2?2:1);nt.push('forceful +'+dice*(Number(on.forceful)===2?2:1)+' damage');}if(on.twin){bonus+=dice;nt.push('twin +'+dice+' damage');}if(on.backstabber){bonus+=1;nt.push('backstabber +1 precision');}if(T.indexOf('kickback')>=0)nt.push('kickback +1 damage');
     out=dice+'d'+mm[2]+(bonus?sga(bonus):'')+' '+mm[3];}
-  return {atk,dmg:out.trim()};}
+  const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[]}).weapon;(w.pr||[]).forEach(n=>{const r=RN.find(x=>x.n===n);if(r&&r.x){out+=' plus '+r.x;nt.push(n+' '+r.x);}});
+  return {atk,dmg:out.trim(),nt};}
 
 /* ================= html helpers ================= */
 const optList=(arr,val)=>arr.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(val)?' selected':'')+'>'+esc(l)+'</option>';}).join('');
@@ -466,14 +589,14 @@ function pSkills(c,d){
   const lores=(c.lores||[]).map((l,i)=>'<div class="rowx" style="grid-template-columns:1fr auto">'+fld('Lore name',inp('lores.'+i,l,{r:0}))+'<button class="btn sm danger" data-act="del-lore" data-i="'+i+'">Remove</button></div>').join('');
   const inc=d.incLevels.filter(l=>l<=d.lvl).map(l=>{const i=d.incInfo[l];return '<div class="row"><b>Level '+l+'</b>'+sel('inc.'+l,[['','Choose a skill…']].concat(names.map(s=>[s,s])),(c.inc||{})[l]||'')+
     '<span class="'+(i&&!i.ok?'muted':'')+'">'+(i?'→ '+RK[i.rank]+(i.ok?'':' (not allowed yet)'):'')+'</span></div>';}).join('');
-  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+'</td></tr>').join('');
+  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+(s.fx?' <small>('+sga(s.fx)+' bonus)</small>':'')+(s.cp?' <small>('+s.cp+' condition)</small>':'')+'</td><td><button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+esc(s.n)+'" data-b="'+s.mod+'" aria-label="Roll '+esc(s.n)+'">Roll</button></td></tr>').join('');
   return warns(d,'skills')+'<section class="card"><h2>Trained skills</h2><div class="note">'+cls.fixed.length+' from class ('+(cls.fixed.join(', ')||'none')+'), 1 from background'+(c.bgLore?' plus its Lore':'')+
     ', and <b>'+d.freeN+'</b> free picks: '+cls.sk+' from class plus your Intelligence modifier'+(d.m.int>d.m1.int?', plus '+(d.m.int-d.m1.int)+' for later Intelligence boosts':'')+'.</div>'+
     '<div class="grid">'+fr.join('')+cp.join('')+'</div>'+
     '<h3>Extra Lore skills you may pick</h3>'+lores+'<button class="btn sm" data-act="add-lore">Add a Lore</button></section>'+
     '<section class="card"><h2>Skill increases</h2>'+(inc||'<p class="muted">Skill increases start at level '+(cls.lv.ski[0]||3)+'.</p>')+
-    '<div class="note">Expert needs level 3, master level 7, legendary level 15. Item bonuses are not included.</div></section>'+
-    '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th></tr>'+rows+'</table></div></section>';}
+    '<div class="note">Expert needs level 3, master level 7, legendary level 15. Bonuses from feats and invested items are included (see Defenses on the Hero tab).</div></section>'+
+    '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th><th></th></tr>'+rows+'</table></div></section>';}
 
 function featRow(c,d,s){const id=(c.featIds||{})[s.k];const f=id&&DATA.feats?DATA.feats.feats.find(x=>x.id===id&&x.n===(c.feats||{})[s.k]):null;
   return '<div class="slot"><div><span class="tag">'+s.t+'</span><br><b>Level '+s.l+'</b></div><div class="nm">'+inp('feats.'+s.k,(c.feats||{})[s.k]||'',{ph:'Choose, or type a name'})+(f?descBlock(f.d,f.n):'')+'</div>'+
@@ -520,8 +643,19 @@ function pDefenses(c,d){
   return '<section class="card"><h2>Defenses</h2><div class="stats">'+
     '<div class="stat"><b>'+d.hp+'</b><span>Hit points</span></div><div class="stat"><b>'+d.ac+'</b><span>Armor Class</span></div>'+
     cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div>'+
+    '<div class="toolbar" style="margin-top:8px"><span class="tag">Roll</span>'+[['Fortitude',d.fort],['Reflex',d.ref],['Will',d.will],['Perception',d.per],['Initiative',d.init]].map(x=>'<button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+x[0]+'" data-b="'+x[1]+'">'+x[0]+'</button>').join('')+'</div>'+
+    '<div class="toolbar" style="margin-top:8px"><button class="btn sm primary" data-act="levelup">Level up…</button><span class="pill">Initiative '+sgn(d.init)+'</span><span class="muted"><small>Perception based</small></span></div>'+
     '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
-    '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details></section>';}
+    '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details>'+fxCard(c,d)+'</section>';}
+function fxCard(c,d){
+  const auto=[];Object.keys(d.fx||{}).forEach(k=>{});
+  const rows=(d.fxAuto||[]).map(e=>'<tr><td>'+esc(e.src)+'</td><td>'+esc(e.sel.replace('-',' '))+'</td><td>'+esc(e.t)+'</td><td class="n">'+sga(e.v)+'</td></tr>').join('');
+  const cond=(d.fxCond||[]);const on=c.fx||{};const nOn=cond.filter(e=>on[e.key]).length;
+  const crow=cond.map(e=>'<label class="ck fxl"><input type="checkbox" data-p="fx.'+e.key+'" data-r="1"'+(on[e.key]?' checked':'')+'> <b>'+sga(e.v)+'</b> '+esc(e.t)+' to '+esc(e.sel.replace('-',' '))+' <span class="muted">— '+esc(e.src)+', when: '+esc(e.when)+'</span></label>').join('');
+  const rk=(d.fxRank||[]);
+  return (rows?'<details><summary>Bonuses read from your feats and items ('+(d.fxAuto||[]).length+')</summary><div class="tw"><table><tr><th>Source</th><th>To</th><th>Type</th><th class="n">Bonus</th></tr>'+rows+'</table></div><p class="muted"><small>Bonuses of the same type do not stack: only the best bonus and the worst penalty of each type count. Item bonuses from items count only while they are invested (or worn, if they need no investing).</small></p></details>':'')+
+    (rk.length?'<details><summary>Proficiency raised by feats ('+rk.length+')</summary><ul>'+rk.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+
+    (cond.length?'<details><summary>Situational bonuses from your feats ('+nOn+' of '+cond.length+' switched on)</summary><p class="muted"><small>These apply only in certain situations. Tick the ones that apply right now; they are added to the numbers above and the skill list. The wording of the situation comes straight from the rules data and can be terse.</small></p><div class="fxs">'+crow+'</div></details>':'');}
 function pProf(c,d){
   const rs=(k)=>{const r=d.R[k];return '<select data-p="rankOv.'+k+'" data-t="n">'+'<option value=""'+(r.ov==null?' selected':'')+'>Auto: '+RK[r.auto]+'</option>'+RK.map((x,i)=>'<option value="'+i+'"'+(r.ov===i?' selected':'')+'>'+x+'</option>').join('')+'</select>';};
   const val={per:d.per,fort:d.fort,ref:d.ref,will:d.will,cdc:d.cdc-10,spell:d.spAtk};
@@ -552,6 +686,8 @@ function spellDesc(s){const bits=[s.cast&&('Cast '+s.cast),s.rng&&('Range '+s.rn
 /* ================= dice, roll log ================= */
 const LOG=[];let GF='',COMPERR='';
 const rnd=s=>1+Math.floor(Math.random()*s);
+let RMODE='normal';
+function d20(){const a=rnd(20);if(RMODE==='normal')return {r:a,t:''};const b=rnd(20);const r=RMODE==='fortune'?Math.max(a,b):Math.min(a,b);return {r,t:' <small>('+(RMODE==='fortune'?'fortune':'misfortune')+': '+a+' and '+b+')</small>'};}
 function rollDamage(expr,crit){
   const segs=String(expr||'').split(/\bplus\b/i).map(x=>x.trim()).filter(Boolean);if(!segs.length)return null;
   let total=0;const parts=[];
@@ -560,11 +696,12 @@ function rollDamage(expr,crit){
     const lab=seg.replace(re,'').replace(/\s+/g,' ').trim();if(crit)sum*=2;total+=sum;parts.push(sum+(lab?' '+lab:''));});
   return {total,text:parts.join(' + ')};}
 const logInner=()=>LOG.length?LOG.map(l=>'<div class="lg-row"><b>'+esc(l.who)+'</b> '+l.html+'</div>').join(''):'<p class="muted" style="margin:0">Rolls appear here. They stay on this page and are not shared.</p>';
-const logCard=()=>'<section class="card"><h2>Roll log</h2><div id="rolllog">'+logInner()+'</div></section>';
+const logCard=()=>'<section class="card"><h2>Roll log</h2><div class="toolbar" style="margin-bottom:8px"><select id="rmode" aria-label="Roll mode" style="width:auto"><option value="normal"'+(RMODE==='normal'?' selected':'')+'>Normal d20</option><option value="fortune"'+(RMODE==='fortune'?' selected':'')+'>Fortune (roll twice, keep higher)</option><option value="misfortune"'+(RMODE==='misfortune'?' selected':'')+'>Misfortune (roll twice, keep lower)</option></select>'+
+  '<input id="rexpr" placeholder="2d6+3 or d20+7" style="width:150px" aria-label="Dice expression"><button class="btn sm" data-act="roll-expr">Roll</button><button class="btn sm" data-act="roll-flat" data-dc="5">Flat check DC 5</button><button class="btn sm" data-act="roll-flat" data-dc="11">DC 11</button><button class="btn sm" data-act="roll-flat" data-dc="15">DC 15</button></div><div id="rolllog">'+logInner()+'</div></section>';
 function logRoll(who,html){LOG.unshift({who:who||'Roll',html});if(LOG.length>12)LOG.pop();const el=$('#rolllog');if(el)el.innerHTML=logInner();toast((who||'Roll')+': '+html.replace(/<[^>]+>/g,''));}
-function doCheck(name,bonus,label){const r=rnd(20),tot=r+bonus;logRoll(name,esc(label)+' d20 ('+r+') '+sg(bonus)+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
-function doStrike(name,bonus,step,agile){const pen=step*(agile?4:5),r=rnd(20),tot=r+bonus-pen;
-  logRoll(name,'attack d20 ('+r+') '+sg(bonus-pen)+(pen?' <small>(MAP '+(-pen)+')</small>':'')+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
+function doCheck(name,bonus,label){const q=d20(),r=q.r,tot=r+bonus;logRoll(name,esc(label)+' d20 ('+r+')'+q.t+' '+sg(bonus)+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
+function doStrike(name,bonus,step,agile){const pen=step*(agile?4:5),q=d20(),r=q.r,tot=r+bonus-pen;
+  logRoll(name,'attack d20 ('+r+')'+q.t+' '+sg(bonus-pen)+(pen?' <small>(MAP '+(-pen)+')</small>':'')+' = <b>'+tot+'</b>'+(r===20?' <span class="nat">natural 20</span>':r===1?' <span class="nat bad">natural 1</span>':''));}
 function doDamage(name,expr,crit){const x=rollDamage(expr,crit);if(!x){toast('No damage to roll. Enter something like 1d8+3 slashing.');return;}
   logRoll(name,(crit?'critical ':'')+'damage <b>'+x.total+'</b> <small>('+esc(x.text)+')</small>');}
 const costKey=a=>String(a==null?'1':a);
@@ -590,14 +727,33 @@ function itemRow(x,i){
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
     '<div class="toolbar">'+(eq?'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Raise shield')+'</button>':'')+'<button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove</button></div></div>'+
     '<div class="itm-n">'+inp('items.'+i+'.u',x.u||'',{ph:'Uses, charges, notes (e.g. 3/5 charges)'})+'</div>'+(x.d?descBlock(x.d,x.n):'')+'</div>';}
+
+function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
+  const it=(c.items||[]).find(x=>x.k===kind&&x.n===nm);
+  if(it){it.loc='pack';return;}
+  const eq=(DATA.equipment&&DATA.equipment.items||[]).find(x=>x.k===kind&&x.n===nm);
+  const rec=eq?{n:eq.n,id:eq.id,q:1,b:eq.b,k:eq.k,pr:eq.pr,per:eq.per,l:eq.l,r:eq.r,d:eq.d,t:eq.t,loc:'pack',inv:false,u:''}:{n:nm,q:1,b:'',k:kind,loc:'pack',inv:false,u:'',t:trList(cur.t)};
+  if(kind==='armor'){rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;}
+  (c.items=c.items||[]).push(rec);}
+function wearFromList(c,it){stashWorn(c,it.k);
+  if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str,t:(it.t||[]).join(', '),on:{}};
+  else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||'',t:(it.t||[]).join(', ')};
+  const have=(c.items||[]).find(x=>x.k===it.k&&x.n===it.n);if(have)have.loc=it.k==='armor'?'worn':'held';
+  else{addItem(c,it,false,1,true);const n=c.items[c.items.length-1];if(n)n.loc=it.k==='armor'?'worn':'held';}}
+
+function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
+  const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
+  return '<div class="runes-row"><span class="tag">Property runes</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
 function pGear(c,d){
+  traitsReady();
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="rowx"><div>'+fld('Weapon',inp('weapons.'+i+'.n',w.n))+'</div>'+fld('Category',sel('weapons.'+i+'.cat',[['unarmed','Unarmed'],['simple','Simple'],['martial','Martial'],['advanced','Advanced']],w.cat,'data-r="1"'))+
     fld('Attribute',sel('weapons.'+i+'.abil',[['str','Str'],['dex','Dex']],w.abil||'str','data-r="1"'))+fld('Potency',inp('weapons.'+i+'.rune',w.rune||0,{type:'number',n:1,r:1,min:0,max:3}))+
     fld('Striking',sel('weapons.'+i+'.strike',[[0,'None'],[1,'Striking'],[2,'Greater'],[3,'Major']],w.strike||0,'data-t="n" data-r="1"'))+
     fld('Base damage',inp('weapons.'+i+'.dmg',w.dmg,{ph:'1d8 S',r:1}))+fld('Traits',inp('weapons.'+i+'.tr',w.tr,{r:1}))+'<div><span class="tag">Attack</span><br><b class="big">'+sg(x.atk)+'</b><br><small>'+esc(x.dmg)+'</small></div>'+
-    '<div class="toolbar" style="grid-column:1/-1">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Crit</button><button class="btn sm danger" data-act="del-weapon" data-i="'+i+'">Remove</button></div></div>';}).join('');
+    '<div class="toolbar" style="grid-column:1/-1">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Crit</button><button class="btn sm danger" data-act="del-weapon" data-i="'+i+'">Remove</button></div>'+
+    '<div style="grid-column:1/-1">'+runeList('weapon',w.pr,'weapons.'+i,Number(w.rune)||0,i)+trChips(w.tr)+trCond('weapons.'+i,w.on,w.tr,['sweep','backswing','twin','backstabber','parry'])+(x.nt&&x.nt.length?'<small class="muted">Applied: '+esc(x.nt.join(', '))+'</small>':'')+'</div></div>';}).join('');
   const q=GF.trim().toLowerCase();
   const match=x=>!q||((x.n||'')+' '+(x.k||'')+' '+((x.t||[]).join(' '))+' '+(x.u||'')).toLowerCase().indexOf(q)>=0;
   let shown=0;
@@ -606,11 +762,15 @@ function pGear(c,d){
     return '<h3>'+L[1]+' <small>· '+idx.length+' item'+(idx.length===1?'':'s')+(L[0]==='left'?'':' · '+Math.floor(tenths/10)+(tenths%10?' + '+tenths%10+'L':'')+' Bulk')+'</small></h3>'+idx.map(i=>itemRow(c.items[i],i)).join('');}).join('');
   const val=(c.items||[]).reduce((s,x)=>s+(x.pr!=null?Math.ceil(x.pr*(Number(x.q)||0)/(x.per||1)):0),0);
   const ar=c.armor;
-  return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Take off</button></span>')+
+  return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
     fld('Category',sel('armor.cat',[['unarmored','Unarmored'],['light','Light'],['medium','Medium'],['heavy','Heavy']],ar.cat,'data-r="1"'))+
     fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Potency rune',inp('armor.pot',ar.pot||0,{type:'number',n:1,r:1,min:0,max:3}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
-    fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+
-    fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Put away</button></span>')+fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness',inp('shield.hardness',c.shield.hardness))+fld('Shield HP',inp('shield.hp',c.shield.hp))+'</div>'+
+    fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+fld('Resilient rune',sel('armor.res',[[0,'None'],[1,'Resilient (+1 saves)'],[2,'Greater (+2)'],[3,'Major (+3)']],ar.res||0,'data-t="n" data-r="1"'))+
+    fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness',inp('shield.hardness',c.shield.hardness))+fld('Shield HP',inp('shield.hp',c.shield.hp))+'</div>'+
+    '<div class="grid" style="margin-top:8px">'+fld('Armor traits',inp('armor.t',ar.t||'',{ph:'comfort, flexible',r:1}))+fld('Shield traits',inp('shield.t',c.shield.t||'',{ph:'attached-to-shield',r:1}))+'</div>'+
+    '<div class="trw">'+runeList('armor',ar.prn,'armor',Number(ar.pot)||0,-1)+'</div>'+
+    ((ar.t||c.shield.t)?'<div class="trw">'+(ar.t?'<div><span class="tag">Armor</span>'+trChips(ar.t)+trCond('armor',ar.on,ar.t,['bulwark'])+'</div>':'')+(c.shield.t?'<div><span class="tag">Shield</span>'+trChips(c.shield.t)+'</div>':'')+'</div>':'')+
+    (trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).length?'<div class="note">Applied automatically from armor traits: '+trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).map(x=>x==='flexible'?'Flexible (no check penalty on Acrobatics and Athletics)':x==='noisy'?'Noisy (check penalty on Stealth even if your Strength is enough)':'Hindering (-5 Speed, minimum 5)').join('; ')+'.</div>':'')+
     '<div class="note">AC = 10 + Dex (up to the cap) + proficiency + item bonus. '+(ar.str!==''&&ar.str!=null?(d.strMet?'Your Strength meets the armor, so its check penalty is ignored and its Speed penalty is reduced by 5.':'Your Strength is below the armor requirement, so the check penalty and full Speed penalty apply.'):'')+'</div></section>'+
     '<section class="card"><h2>Weapons</h2>'+wp+'<div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="add-weapon">Add a blank weapon</button><button class="btn sm primary" data-act="pick-item" data-kind="weapon">Browse weapons</button></div>'+
     '<div class="note">Attack = attribute + proficiency + potency rune. Damage adds Strength for melee and thrown weapons and your weapon specialization'+(d.ws?' (active)':'')+'. Pick Dex yourself where finesse or ranged applies. The roll buttons apply the multiple attack penalty (−5, or −4 for agile weapons); they know nothing about conditions or your target.</div></section>'+
@@ -653,14 +813,111 @@ function petCard(c,d,p,i){
     '<h3>Strikes</h3>'+(strikes||'<p class="muted" style="margin:0 0 6px">No strikes yet.</p>')+'<button class="btn sm" data-act="pet-strike-add" data-i="'+i+'">Add a strike</button>'+
     '<h3>Actions and abilities</h3>'+(acts||'<p class="muted" style="margin:0 0 6px">None yet. Pick from the library or add your own.</p>')+'<div class="toolbar"><button class="btn sm primary" data-act="pet-pick-act" data-i="'+i+'">Add from the library</button><button class="btn sm" data-act="pet-act-add" data-i="'+i+'">Add a blank action</button></div>'+
     '<label class="f" style="margin-top:12px"><span>Notes</span><textarea data-p="'+pre+'nt">'+esc(p.nt||'')+'</textarea></label></section>';}
+
+/* ================= creature and eidolon library ================= */
+const SZN={tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Gargantuan'};
+const ABK=['str','dex','con','int','wis','cha'];
+const sgn=n=>(n>=0?'+':'−')+Math.abs(n);
+function creatureBlock(it){
+  const L=(k,v)=>v?'<div><b>'+k+'</b> '+v+'</div>':'';
+  const ab=it.ab.map((v,i)=>'<span><b>'+AS[ABK[i]]+'</b> '+sgn(v)+'</span>').join(' ');
+  const sk=Object.keys(it.sk||{}).sort().map(k=>esc(k)+' '+sgn(it.sk[k])).join(', ');
+  const st=(it.st||[]).map(x=>'<div><b>'+(x.k==='ranged'?'Ranged':'Melee')+'</b> '+esc(x.n)+' '+sgn(x.b)+(x.t.length?' ('+esc(x.t.join(', '))+')':'')+', <b>Damage</b> '+esc(x.d||'none')+(x.e&&x.e.length?' plus '+esc(x.e.join(', ')):'')+'</div>').join('');
+  const ac=(it.ac2||[]).map(a=>'<div class="sbA"><b>'+esc(a.n)+'</b> <span class="muted">'+costText(a.a)+(a.t.length?' · '+esc(a.t.join(', ')):'')+(a.fr?' · '+esc(a.fr):'')+'</span>'+(a.d?'<br>'+esc(a.d):'')+'</div>').join('');
+  const sp=(it.spl||[]).map(e=>'<div class="sbA"><b>'+esc(e.n)+'</b>'+(e.dc?' DC '+e.dc:'')+(e.atk?', attack '+sgn(e.atk):'')+'<br>'+e.sp.map(x=>(x[0]?x[0]+'th: ':'Cantrips: ')+esc(x[1])).join('; ')+'</div>').join('');
+  return '<div class="sb">'+L('Perception',sgn(it.p)+(it.sn.length?'; '+esc(it.sn.join(', ')):''))+L('Languages',esc((it.ln||[]).join(', ')))+L('Skills',sk)+'<div>'+ab+'</div>'+
+    L('AC',it.ac+(it.acd?' ('+esc(it.acd)+')':'')+'; <b>Fort</b> '+sgn(it.f)+', <b>Ref</b> '+sgn(it.rf)+', <b>Will</b> '+sgn(it.w)+(it.asv?'; '+esc(it.asv):'')+(it.svd?'; '+esc(it.svd):''))+
+    L('HP',it.hp+(it.hpd?' ('+esc(it.hpd)+')':''))+L('Immunities',esc((it.im||[]).join(', ')))+L('Resistances',esc((it.rs||[]).join(', ')))+L('Weaknesses',esc((it.wk||[]).join(', ')))+L('Speed',esc(it.sp))+st+ac+sp+
+    (it.d?'<details><summary>Description</summary><div class="desc">'+esc(it.d)+'</div></details>':'')+'<div class="muted"><small>'+esc(it.s)+' · '+lk(it.n,'Full text on AoN')+'</small></div></div>';}
+function eidolonCalc(e,lvl,vi,key){
+  const v=e.v[vi]||e.v[0]||{m:{}};const m=Object.assign({str:0,dex:0,con:0,int:0,wis:0,cha:0},v.m);
+  let ac,cap;if(v.ac!=null){ac=v.ac;cap=v.cap;}else{if(!('str' in v.m)&&!('dex' in v.m)){if(key==='dex'){m.dex=4;m.str=2;ac=1;cap=4;}else{m.str=4;m.dex=2;ac=2;cap=3;}}}
+  if(ac==null){ac=m.str>=m.dex?2:1;cap=m.str>=m.dex?3:4;}
+  const pf=r=>lvl+2*r,L=lvl;
+  const un=L>=19?3:L>=11?2:1,ua=L>=13?3:L>=5?2:1,per=L>=3?2:1,fort=L>=11?3:2,ref=L>=9?2:1,will=L>=15?3:2;
+  const keyM=Math.max(m.str,m.dex),atk=keyM+pf(ua),spec=L>=7?(ua>=3?3:2):0;
+  return{m,ac:10+Math.min(m.dex,cap)+ac+pf(un),per:m.wis+pf(per),fort:m.con+pf(fort),ref:m.dex+pf(ref),will:m.wis+pf(will),atk,dmgBonus:m.str+spec,spec,cap,itemAc:ac};}
+function eidolonBlock(e){
+  const vs=e.v.map(v=>'<div>'+(v.l?'<b>'+esc(v.l)+'</b> ':'')+Object.keys(v.m).map(k=>AS[k]+' '+sgn(v.m[k])).join(', ')+(v.ac!=null?'; +'+v.ac+' AC (+'+v.cap+' Dex cap)':'')+'</div>').join('');
+  return '<div class="sb">'+(e.blurb?'<p style="margin:0 0 6px">'+esc(e.blurb)+'</p>':'')+(e.tr?'<div><b>Tradition</b> '+esc(e.tr)+'</div>':'')+(e.t?'<div><b>Traits</b> '+esc(e.t)+'</div>':'')+(e.sz?'<div><b>Size</b> '+esc(e.sz)+'</div>':'')+(e.atk?'<div><b>Suggested attacks</b> '+esc(e.atk)+'</div>':'')+
+    '<div><b>Attributes</b> (Strength and Dexterity depend on your key attribute choice for most types)</div>'+vs+(e.sk?'<div><b>Skills</b> '+esc(e.sk)+'</div>':'')+(e.sn?'<div><b>Senses</b> '+esc(e.sn)+'</div>':'')+(e.ln?'<div><b>Languages</b> '+esc(e.ln)+'</div>':'')+(e.sp?'<div><b>Speed</b> '+esc(e.sp)+'</div>':'')+
+    '<details><summary>Eidolon abilities and rules text</summary><div class="desc">'+esc(e.ab)+'</div></details></div>';}
+function addEidolon(c,e,vi,key,lvl){
+  const k=eidolonCalc(e,lvl,vi,key);
+  const strikes=String(e.atk||'').split(/,\s*/).filter(Boolean).slice(0,2).map(a=>({n:a.replace(/\s*\(.*\)/,''),atk:k.atk,dmg:'',tr:''}));
+  const note='Eidolon statistics are worked out from the Summoner rules for level '+lvl+' (key attribute '+(key==='dex'?'Dexterity':'Strength')+'). HP is shared with the summoner. Strike damage: the unarmed damage die of your eidolon, '+sgn(k.dmgBonus)+' damage'+(k.spec?' (includes +'+k.spec+' weapon specialization)':'')+'. Not included: attribute boosts from levels 5, 10, 15 and 20, the level 17 boost, item bonuses and runes shared from your gear, and skills (they follow yours).';
+  const pet=normPet({n:e.n+' eidolon',k:'Eidolon',lvl:String(lvl),sz:String(e.sz||'').split(' ')[0],hp:'',ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:e.sp||'',sn:e.sn||'',strikes,
+    acts:[{n:'Eidolon abilities and rules ('+e.n+')',a:'p',d:e.ab},{n:'Attributes',a:'p',d:Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')}],nt:note});
+  c.pets=(c.pets||[]).concat([pet]);}
+function addCreature(c,it){
+  const sp=(it.spl||[]).map(e=>e.n+(e.dc?' (DC '+e.dc+')':'')+': '+e.sp.map(x=>(x[0]?x[0]+'th ':'cantrip ')+x[1]).join(', ')).join('\n');
+  const acts=(it.ac2||[]).map(a=>({n:a.n,a:a.a,d:a.d}));if(sp)acts.push({n:'Spells',a:'p',d:sp});
+  const nt=[it.im&&it.im.length?'Immunities: '+it.im.join(', '):'',it.rs&&it.rs.length?'Resistances: '+it.rs.join(', '):'',it.wk&&it.wk.length?'Weaknesses: '+it.wk.join(', '):'',Object.keys(it.sk||{}).length?'Skills: '+Object.keys(it.sk).map(k=>k+' '+sgn(it.sk[k])).join(', '):'','Attributes: '+it.ab.map((v,i)=>AS[ABK[i]]+' '+sgn(v)).join(', '),it.ln&&it.ln.length?'Languages: '+it.ln.join(', '):'','Source: '+it.s].filter(Boolean).join('\n');
+  const pet=normPet({n:it.n,k:it.t.indexOf('animal')>=0?'Animal companion':'Other',lvl:String(it.lv),sz:SZN[it.sz]||'',hp:it.hp,ac:it.ac,per:it.p,fort:it.f,ref:it.rf,will:it.w,spd:it.sp,sn:it.sn.join(', '),
+    strikes:(it.st||[]).map(x=>({n:x.n,atk:x.b,dmg:x.d,tr:x.t.join(', ')})),acts,nt});
+  c.pets=(c.pets||[]).concat([pet]);}
+
+/* ================= play tab: current HP, conditions, focus, slots, rest ================= */
+let PLOAD=false;
+function playHp(c,d){const P=c.play;return P.hp==null?d.hp:Math.min(P.hp,d.hp);}
+function setCondV(P,id,n,v){const i=P.conds.findIndex(x=>x.id===id);if(v<=0){if(i>=0)P.conds.splice(i,1);return;}if(i>=0)P.conds[i].v=v;else P.conds.push({id,n,v});}
+function condV(P,id){const x=P.conds.find(y=>y.id===id);return x?(x.v==null?1:x.v):0;}
+function pPlay(c,d){
+  if(!DATA.companion&&!PLOAD){PLOAD=true;need('companion').then(()=>{PLOAD=false;if(tab==='play')renderAll();}).catch(()=>{PLOAD=false;});}
+  const P=c.play,hp=playHp(c,d),mx=d.hp,pct=mx?Math.max(0,Math.min(100,hp/mx*100)):0,CD=(DATA.companion&&DATA.companion.conditions)||[];
+  const stp=(id,lab)=>'<div class="stp"><span>'+lab+'</span><button class="btn sm" data-act="play-cv" data-id="'+id+'" data-d="-1" aria-label="Lower '+lab+'">−</button><b>'+condV(P,id)+'</b><button class="btn sm" data-act="play-cv" data-id="'+id+'" data-d="1" aria-label="Raise '+lab+'">+</button></div>';
+  const hero=[1,2,3].map(n=>'<button class="pip'+(n<=(P.hero||0)?' on':'')+'" data-act="play-hero" data-n="'+n+'" aria-label="Hero point '+n+'">★</button>').join('');
+  const fm=parseInt(c.sp.fmax,10)||0,fc=P.fcur==null?fm:Math.min(P.fcur,fm);
+  const fpips=fm?Array.from({length:fm},(_,i)=>'<button class="pip'+(i<fc?' on':'')+'" data-act="play-focus" data-n="'+(i+1)+'" aria-label="Focus point '+(i+1)+'">◆</button>').join(''):'<span class="muted">Set your focus pool size below.</span>';
+  const maxR=Math.max(1,Math.ceil(d.lvl/2));let slots='';
+  for(let r=1;r<=maxR;r++){const tot=Number((c.sp.slots||{})[r])||0;if(!tot)continue;const used=Math.min(tot,Number(P.used[r])||0);
+    slots+='<div class="slr"><b>Rank '+r+'</b> '+Array.from({length:tot},(_,i)=>'<button class="pip'+(i<tot-used?' on':'')+'" data-act="play-slot" data-r="'+r+'" data-n="'+(i+1)+'" aria-label="Rank '+r+' slot '+(i+1)+(i<tot-used?' available':' used')+'">●</button>').join('')+' <small class="muted">'+(tot-used)+' of '+tot+' left</small></div>';}
+  const conds=P.conds.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).map(x=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip" title="'+esc(cd?cd.d:'')+'"><b>'+esc(x.n)+'</b>'+(x.v!=null?' '+x.v+' <button data-act="play-cv" data-id="'+x.id+'" data-d="-1" aria-label="Lower">−</button><button data-act="play-cv" data-id="'+x.id+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="play-cdel" data-id="'+x.id+'" aria-label="Remove">×</button></span>';}).join('');
+  const uses=(P.uses||[]).map((u,i)=>'<div class="rowx" style="grid-template-columns:1fr 70px 70px auto auto"><label class="f"><span>Ability</span>'+inp('play.uses.'+i+'.n',u.n,{r:0,ph:'e.g. Lay on Hands'})+'</label>'+
+    '<label class="f"><span>Left</span>'+inp('play.uses.'+i+'.cur',u.cur,{type:'number',n:1,min:0,r:1})+'</label><label class="f"><span>Max</span>'+inp('play.uses.'+i+'.max',u.max,{type:'number',n:1,min:0,r:1})+'</label>'+
+    '<label class="f"><span>Resets</span>'+sel('play.uses.'+i+'.per',[['day','each day'],['enc','each encounter'],['none','never']],u.per||'day')+'</label><button class="btn sm danger" data-act="play-udel" data-i="'+i+'">Remove</button></div>').join('');
+  const cond=d.condAny?'<div class="note">Active penalties: '+['frightened','sickened','clumsy','enfeebled','stupefied','drained'].filter(k=>condV(P,k)).map(k=>k+' '+condV(P,k)).join(', ')+' are applied to AC, saves, Perception, skills, attacks and DCs (only the worst status penalty counts on any one roll). Drained '+(d.drained?'also lowers your maximum HP by '+d.drained*d.lvl+'. ':'')+'Other conditions are only tracked, not applied.</div>':'';
+  return logCard()+'<section class="card"><h2>Hit points</h2><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+mx+(Number(P.tmp)?' <span class="pill">+'+P.tmp+' temp</span>':'')+'</div></div>'+
+    '<div class="toolbar" style="margin-top:8px"><input id="plAmt" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="play-dmg">Damage</button><button class="btn sm" data-act="play-heal">Heal</button><button class="btn sm" data-act="play-temp">Set temp HP</button><button class="btn sm" data-act="play-full">Full HP</button></div>'+
+    '<h3>Death and dying</h3><div class="stps">'+stp('dying','Dying')+stp('wounded','Wounded')+stp('doomed','Doomed')+stp('drained','Drained')+'</div>'+
+    '<p class="muted"><small>Going to 0 HP sets Dying to 1 plus your Wounded value (you lose the dying condition by being healed above 0 HP, which raises Wounded by 1). A critical hit that drops you adds one more Dying: use +.</small></p>'+
+    '<h3>Hero points</h3><div class="pips" role="group" aria-label="Hero points">'+hero+'</div> <button class="btn sm" data-act="play-hero-spend">Spend 1 (reroll)</button> <button class="btn sm" data-act="play-hero-all" title="Spend all hero points to avoid dying">Spend all (cheat death)</button></section>'+
+    '<section class="card"><h2>Rest and refresh</h2><div class="toolbar"><button class="btn primary" data-act="play-rest">Rest 8 hours and prepare</button><button class="btn" data-act="play-refocus">Refocus (+1 focus)</button><button class="btn" data-act="play-enc">New encounter</button></div>'+
+    '<p class="muted"><small>Resting heals your Constitution modifier (minimum 1) times your level, lowers Doomed and Drained by 1, refills spell slots, your focus pool and daily abilities. Refocus gives back 1 focus point. A new encounter refreshes the "each encounter" abilities and your creatures\' turn trackers. Hearthbook cannot tell if you rested badly: halve the healing by hand.</small></p></section>'+
+    '<section class="card"><h2>Focus and spell slots</h2><div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:6px"><span>Focus pool size</span>'+inp('sp.fmax',c.sp.fmax,{type:'number',n:1,min:0,max:3,w:'70px',r:1})+'</label><div class="pips" role="group" aria-label="Focus points">'+fpips+'</div></div>'+
+    (slots?'<h3>Spell slots (tap a slot to mark it used)</h3>'+slots:'<p class="muted">Enter your slots per rank on the Spells tab to track them here.</p>')+'</section>'+
+    '<section class="card"><h2>Conditions</h2>'+cond+'<div class="chips">'+(conds||'<span class="muted">None.</span>')+'</div><div class="toolbar" style="margin-top:8px"><select id="plCs" style="width:auto;max-width:240px">'+CD.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).slice().sort((a,b)=>a.n.localeCompare(b.n)).map(x=>'<option value="'+x.id+'">'+esc(x.n)+(x.v?' (valued)':'')+'</option>').join('')+'</select><button class="btn sm" data-act="play-cadd">Add condition</button></div></section>'+
+    '<section class="card"><h2>Daily and per-encounter abilities</h2>'+(uses||'<p class="muted" style="margin-top:0">Track things like Lay on Hands, Rage rounds or a potion supply.</p>')+'<button class="btn sm" data-act="play-uadd">Add an ability</button></section>';}
+function playRest(c,d){const P=c.play,hp=playHp(c,d);const heal=Math.max(1,d.m.con)*d.lvl;P.hp=Math.min(d.hp,hp+heal);P.tmp=0;
+  ['doomed','drained'].forEach(id=>setCondV(P,id,id,condV(P,id)-1));
+  P.used={};P.fcur=null;(P.uses||[]).forEach(u=>{if(u.per!=='none')u.cur=u.max;});if(P.hp>0)setCondV(P,'dying','Dying',0);return heal;}
 function pPets(c,d){
   if(!DATA.companion){need('companion').then(()=>{if(tab==='pets')renderAll();}).catch(e=>{COMPERR=e.message||'error';if(tab==='pets')renderAll();});
     if(!COMPERR)return '<section class="card"><p class="muted">Loading actions and conditions…</p></section>';}
   const rows=(c.pets||[]).map((p,i)=>petCard(c,d,p,i)).join('');
-  return '<section class="card"><h2>Companions and creatures</h2><p class="muted" style="margin-top:0">Track animal companions, familiars, eidolons and mounts: hit points, strikes, actions, conditions and a three-action turn tracker. Hearthbook does not work out a creature\'s statistics. Type in the numbers from your book or '+lk('animal companions','AoN')+' ('+lk('familiars','familiars')+', '+lk('eidolons','eidolons')+'). Conditions are tracked, not applied to the numbers.'+(COMPERR?' <b>The action and condition library failed to load ('+esc(COMPERR)+').</b>':'')+'</p>'+
-    '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
+  return '<section class="card"><h2>Companions and creatures</h2><p class="muted" style="margin-top:0">Track animal companions, familiars, eidolons and mounts: hit points, strikes, actions, conditions and a three-action turn tracker. Browse about 2,000 creatures with full stat blocks and the Summoner eidolon types, add one with a click and edit anything afterwards. Eidolon numbers are worked out from the Summoner rules (without item bonuses). For anything else type in the numbers from your book or '+lk('animal companions','AoN')+' ('+lk('familiars','familiars')+', '+lk('eidolons','eidolons')+'). Conditions are tracked, not applied to the numbers.'+(COMPERR?' <b>The action and condition library failed to load ('+esc(COMPERR)+').</b>':'')+'</p>'+
+    '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button><button class="btn primary" data-act="pick-creature">Browse creatures and eidolons</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
     ((c.pets||[]).length?logCard():'')+rows;}
 
+
+/* ================= level-up wizard ================= */
+function openLevelUp(){const c=cur();const d=derive(c);const L=d.lvl;
+  if(L>=20){toast('You are already level 20.');return;}
+  const c2=JSON.parse(JSON.stringify(c));c2.level=L+1;let d2;try{d2=derive(c2);}catch(e){toast('Could not work out the next level.');return;}
+  const cls=d.cls,N=L+1,items=[];
+  const hpg=d2.hp-d.hp;items.push(['Hit points','+'+hpg+' ('+cls.hp+' class '+sga(d.mp.con)+' Constitution'+(d2.hpParts.length>d.hpParts.length||true?', plus any HP feats':'')+')',null]);
+  const nf=cls.ft.filter(f=>f.l===N).map(f=>f.n);if(nf.length)items.push(['New class features',nf.join(', '),'plan']);
+  const oldK={};d.slots.forEach(s=>oldK[s.k]=1);const ns=d2.slots.filter(s=>!oldK[s.k]);if(ns.length)items.push(['New feat slots',ns.map(s=>s.t+' feat (level '+s.l+')').join(', '),'feats']);
+  if(cls.lv.ski.indexOf(N)>=0)items.push(['Skill increase','Choose a skill to raise (expert needs level 3, master 7, legendary 15)','skills']);
+  if([5,10,15,20].indexOf(N)>=0)items.push(['Attribute boosts','Four boosts, each to a different attribute','abil']);
+  const pr=cls.prog.filter(x=>x.l===N).map(x=>RLABEL[x.k]+' → '+RK[x.r]);if(pr.length)items.push(['Proficiency changes',Array.from(new Set(pr)).join(', '),'prof']);
+  if(c.cast&&Math.ceil(N/2)>Math.ceil(L/2))items.push(['Spells','You can now use rank '+Math.ceil(N/2)+' spell slots; check your class table for slot counts','spells']);
+  const dac=d2.ac-d.ac,dsv=[d2.fort-d.fort,d2.ref-d.ref,d2.will-d.will],dper=d2.per-d.per;
+  items.push(['Numbers change','AC '+sga(dac)+', Fortitude '+sga(dsv[0])+', Reflex '+sga(dsv[1])+', Will '+sga(dsv[2])+', Perception '+sga(dper)+' (level plus any new proficiency)',null]);
+  PK={mode:'wiz'};const el=$('#pk');el.hidden=false;
+  el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">Level '+L+' → '+N+'</h2><button class="btn sm" data-pkclose="1">Close</button></div></div><div class="pkb">'+
+    items.map(x=>'<div class="prow"><div class="ph"><div><b>'+esc(x[0])+'</b><br><span>'+esc(x[1])+'</span></div>'+(x[2]?'<button class="btn sm" data-wiz="go" data-tab="'+x[2]+'">Open</button>':'')+'</div></div>').join('')+
+    '<p class="muted"><small>This is worked out from your class table and features. Items marked Open take you to where you make the choice; choose after you level up.</small></p><p><button class="btn primary" data-wiz="up">Level up to '+N+'</button></p></div></div>';}
 function pPlan(c,d){
   const cls=d.cls,rows=[];
   for(let L=1;L<=20;L++){
@@ -708,6 +965,8 @@ function pData(c,d){
     '<section class="card"><h2>Content</h2><label class="ck"><input type="checkbox" data-act-change="legacy"'+(db.legacy?' checked':'')+'> Also show Legacy versions that Remaster replaced (entries with no Remaster version always show, tagged Legacy)</label>'+
     '<p class="muted">Loaded: '+R.ancestries.length+' ancestries, '+R.heritages.length+' heritages, '+R.backgrounds.length+' backgrounds, '+R.classes.length+' classes, '+R.deities.length+' deities'+(DATA.feats?', '+DATA.feats.feats.length+' feats':'')+(DATA.spells?', '+DATA.spells.spells.length+' spells':'')+(DATA.equipment?', '+DATA.equipment.items.length+' items':'')+'. Feats, spells and equipment load when you first open their browsers.</p></section>'+
     '<section class="card"><h2>Export and import</h2><div class="toolbar" style="margin-bottom:10px"><button class="btn" data-act="export-one">Show this character as JSON</button><button class="btn" data-act="export-all">Show all characters</button><button class="btn" data-act="copy-json">Copy JSON</button></div>'+
+    '<div class="toolbar" style="margin-bottom:10px"><button class="btn primary" data-act="bk-one">Download this character (.json)</button><button class="btn primary" data-act="bk-all">Download all characters</button><button class="btn" data-act="share">Make share link</button></div>'+
+    '<p class="muted"><small>'+(db.bk?'Last full backup: '+new Date(db.bk).toLocaleDateString()+'. ':'No full backup yet. ')+'A share link holds the whole character inside the address, so anyone with it can import a copy; nothing is uploaded anywhere. Keep backups: browsers can clear site data.</small></p><input id="shr" readonly style="display:none" aria-label="Share link">'+
     '<textarea id="json" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="JSON appears here. Paste JSON here to import."></textarea>'+
     '<div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="import">Import pasted JSON</button><label class="btn">Import from file<input id="file" type="file" accept=".json,application/json" hidden></label><span id="impMsg" class="muted"></span></div></section>'+
     '<section class="card"><h2>Where the rules data comes from</h2><ul>'+
@@ -717,7 +976,7 @@ function pData(c,d){
     '<li><b>Standard rules not re-checked this session:</b> saving throw and Perception formulas, Bulk limits, highest spell rank = half level rounded up, armor Strength rule, extra skills and languages from later Intelligence boosts.</li>'+
     '<li><b>Not computed:</b> feat prerequisites, spell slot tables, subclass features beyond level 1 choices, companion statistics, conditions.</li></ul></section>';}
 
-const PANELS={basics:pBasics,abil:pAbil,skills:pSkills,feats:pFeats,prof:pProf,spells:pSpells,gear:pGear,pets:pPets,plan:pPlan,sheet:pSheet,data:pData};
+const PANELS={basics:pBasics,abil:pAbil,skills:pSkills,feats:pFeats,prof:pProf,spells:pSpells,gear:pGear,pets:pPets,play:pPlay,plan:pPlan,sheet:pSheet,data:pData};
 
 /* ================= browsers (feats, spells, equipment, backgrounds) ================= */
 let PK=null;
@@ -737,6 +996,13 @@ function pkControls(){
     h+='<select data-pk="rank"><option value="any"'+(PK.rank==='any'?' selected':'')+'>Any rank</option><option value="0"'+(PK.rank==='0'?' selected':'')+'>Cantrips</option>'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'"'+(PK.rank===String(i+1)?' selected':'')+'>Rank '+(i+1)+'</option>').join('')+'</select>';
     h+='<select data-pk="kind"><option value="spells"'+(PK.kind==='spells'?' selected':'')+'>Spells</option><option value="focus"'+(PK.kind==='focus'?' selected':'')+'>Focus spells</option><option value="rituals"'+(PK.kind==='rituals'?' selected':'')+'>Rituals</option></select>';
   }
+  if(m==='creature'){
+    h+='<select data-pk="ck"><option value="cr"'+(PK.ck==='cr'?' selected':'')+'>Creatures</option><option value="ei"'+(PK.ck==='ei'?' selected':'')+'>Eidolons (Summoner)</option></select>';
+    if(PK.ck==='cr'){h+='<select data-pk="cmin" aria-label="Minimum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmin)===i-1?' selected':'')+'>Level from '+(i-1)+'</option>').join('')+'</select>'+
+      '<select data-pk="cmax" aria-label="Maximum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmax)===i-1?' selected':'')+'>up to '+(i-1)+'</option>').join('')+'</select>'+
+      '<select data-pk="cr_"><option value="">Any rarity</option>'+['common','uncommon','rare','unique'].map(x=>'<option value="'+x+'"'+(PK.cr_===x?' selected':'')+'>'+title(x)+'</option>').join('')+'</select>'+
+      '<select data-pk="cs"><option value="name"'+(PK.cs==='name'?' selected':'')+'>Sort: name</option><option value="lvl"'+(PK.cs==='lvl'?' selected':'')+'>Sort: level</option></select>';}
+  }
   if(m==='ability'){
     h+='<select data-pk="ab">'+[['fam','Familiar abilities'],['gen','Basic, skill and exploration actions'],['all','Every action (class, ancestry, archetype…)']].map(o=>'<option value="'+o[0]+'"'+(PK.ab===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   }
@@ -752,6 +1018,12 @@ function pkControls(){
 function pkFilter(){
   const m=PK.mode,s=PK.spec,q=PK.q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);let src;
   if(m==='feat')src=DATA.feats.feats;else if(m==='spell')src=DATA.spells.spells;else if(m==='item')src=DATA.equipment.items;else if(m==='ability')src=PK.ab==='fam'?DATA.companion.familiar:DATA.companion.actions;else src=DATA.rules.backgrounds;
+  if(m==='rune'){return DATA.rules.runes[PK.spec.kind].filter(r=>(!r.lg||PK.legacy||r.lg===2)&&(!toks.length||toks.every(t=>(r.n+' '+r.t.join(' ')).toLowerCase().indexOf(t)>=0)));}
+  if(m==='creature'){
+    if(PK.ck==='ei'){return DATA.companion.eidolons.filter(e=>!toks.length||toks.every(t=>(e.n+' '+(e.t||'')+' '+(e.tr||'')).toLowerCase().indexOf(t)>=0));}
+    const r=DATA.creatures.c.filter(it=>{if(it.lg===1&&!PK.legacy)return false;if(it.lv<Number(PK.cmin)||it.lv>Number(PK.cmax))return false;if(PK.cr_&&it.r!==PK.cr_)return false;
+      if(toks.length){const hay=(it.n+' '+it.t.join(' ')+' '+it.r).toLowerCase();for(const t of toks)if(hay.indexOf(t)<0)return false;}return true;});
+    r.sort((a,b)=>{const an=a.n.toLowerCase(),bn=b.n.toLowerCase();if(PK.cs==='lvl')return a.lv-b.lv||an.localeCompare(bn);const as=q&&an.indexOf(q)===0?0:1,bs=q&&bn.indexOf(q)===0?0:1;return as-bs||an.localeCompare(bn);});return r;}
   const out=[];
   for(let i=0;i<src.length;i++){const it=src[i];
     if(it.lg===1&&!PK.legacy)continue;
@@ -778,22 +1050,30 @@ function pkFilter(){
   return out;}
 function pkRow(it,i){
   const m=PK.mode;let head='',body='',btn='';
-  if(m==='feat'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+(it.a?' · '+acts[it.a]:'')+'</span> '+lgTag(it)+(it.ded?'<span class="pill">Dedication</span>':'')+'<br>'+traitsRow(it.t)+(it.p?'<br><small>Prerequisites: '+esc(it.p.join('; '))+'</small>':'');
+  if(m==='feat'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+(it.a?' · '+acts[it.a]:'')+'</span> '+lgTag(it)+(it.ded?'<span class="pill">Dedication</span>':'')+'<br>'+traitsRow(it.t)+(it.p?'<br><small>Prerequisites: '+(PK.d?prereqs(cur(),PK.d,it):[]).map(x=>prMark(x.r)+' '+esc(x.t)).join('; ')+'</small>':'');
     body=descBlock(it.d,it.n);btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
   else if(m==='spell'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+(it.t.indexOf('cantrip')>=0?'Cantrip':'Rank '+it.rk)+'</span> '+lgTag(it)+'<br>'+it.tr.map(t=>'<span class="pill">'+title(t)+'</span>').join('')+traitsRow(it.t.filter(x=>x!=='cantrip'));
     body=spellDesc(it);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else if(m==='item'){const st=it.k==='weapon'?(' · '+esc(it.dmg||'')+' '+esc(it.cat||'')+(it.grp?' · '+esc(title(it.grp)):'')):it.k==='armor'?(' · '+esc(it.cat)+' AC +'+it.ac+', Dex cap '+it.dex+', check '+it.chk+', Speed '+it.spd+', Str '+(it.str==null?'-':it.str)):it.k==='shield'?(' · AC +'+it.ac+', Hardness '+it.hard+', HP '+it.hp):'';
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
     body=descBlock(it.d,it.n);btn=PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
+  else if(m==='rune'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+' · '+money(it.pr)+(it.x?' · extra '+esc(it.x)+' damage':'')+(it.fx?' · '+it.fx.map(e=>sga(e[1])+' '+e[0]).join(', '):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
+  else if(m==='creature'&&PK.ck==='ei'){const lv=Number(PK.spec.lvl)||1;
+    const opts=[];it.v.forEach((v,vi)=>{if(v.l)opts.push(['v'+vi+':'+(v.m.dex>v.m.str?'dex':'str'),v.l]);else{opts.push(['v'+vi+':str','Strength key (+4 Str, +2 Dex)']);opts.push(['v'+vi+':dex','Dexterity key (+4 Dex, +2 Str)']);}});
+    head='<b>'+esc(it.n)+' eidolon</b> <span class="muted">'+esc(it.tr||'')+'</span> '+lgTag(it);body=eidolonBlock(it);
+    btn='<div class="toolbar"><select id="eik'+i+'" aria-label="Variant">'+opts.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('')+'</select><input id="eil'+i+'" type="number" min="1" max="20" value="'+lv+'" style="width:70px" aria-label="Summoner level"><button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button></div>';}
+  else if(m==='creature'){head='<b>'+esc(it.n)+'</b> <span class="muted">Creature '+it.lv+' · '+esc(SZN[it.sz]||'')+' · AC '+it.ac+' · HP '+it.hp+'</span> '+lgTag(it)+(it.r!=='common'?'<span class="pill">'+title(it.r)+'</span>':'')+'<br>'+traitsRow(it.t);
+    body='<details><summary>Stat block</summary>'+creatureBlock(it)+'</details>';btn='<button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button>';}
   else if(m==='ability'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+costText(it.a)+(it.c&&it.c!=='.'?' · '+esc(title(it.c)):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d,it.n);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else{head='<b>'+esc(it.n)+'</b> '+lgTag(it)+'<br><small>Boosts: '+it.b.map(x=>x.length>=6?'any':x.map(a=>AS[a]).join(' or ')).join(' and ')+' · '+esc(it.sk.join(' or '))+(it.lore.length?' · '+esc(it.lore.join(', ')):'')+(it.feat?' · '+esc(it.feat):'')+'</small>';
     body=descBlock(it.d,it.n+' background');btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
   return '<div class="prow"><div class="ph"><div>'+head+'</div>'+btn+'</div>'+body+'</div>';}
 function pkRender(){
+  try{PK.d=derive(cur());}catch(e){PK.d=null;}
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
   $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
-  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',list:[]};
+  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
   PK=defaults;const el=$('#pk');el.hidden=false;
   el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">'+esc(title)+'</h2><button class="btn sm" data-pkclose="1">Close</button></div><div class="pkc" id="pkc"></div></div><div class="pkb" id="pkr"><p class="muted">Loading '+(store==='rules'?'':'the data (a few MB, once)')+'…</p></div></div>';
   need(store).then(()=>{if(PK!==defaults)return;$('#pkc').innerHTML=pkControls();pkRender();const q=$('#pkq');if(q)q.focus();}).catch(e=>{$('#pkr').innerHTML='<p>Could not load the data ('+esc(e.message)+'). Check your connection and reopen.</p>';});}
@@ -802,25 +1082,27 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTi
 
 /* ================= actions ================= */
 function pickFeat(it,spec){const c=cur();if(spec.slot){c.feats[spec.slot]=it.n;c.featIds[spec.slot]=it.id;}else if(spec.xi!=null){c.extraFeats[spec.xi].n=it.n;}save();closePk();renderAll();}
-function addItem(c,it,buy,qty){
+function addItem(c,it,buy,qty,quiet){
   const q=qty||1;const per=it.per||1;const cost=Math.ceil(it.pr*q/per);
   if(buy){const have=coinCp(c.coin);if(have<cost){toast('Not enough coin: '+money(cost)+' needed, you have '+money(have)+'.');return false;}
     const left=have-cost;c.coin={pp:0,gp:Math.floor(left/100),sp:Math.floor(left%100/10),cp:left%10};}
   const rec={n:it.n,id:it.id,q:q,b:it.b,k:it.k==='equipment'?'':it.k,pr:it.pr,per:it.per,l:it.l,r:it.r,d:it.d,loc:'pack',inv:false,u:''};
   ['cat','dmg','grp','ac','dex','chk','spd','str','hard','hp','rng','hands'].forEach(f=>{if(it[f]!=null)rec[f]=it[f];});rec.t=it.t;
   const ex=(c.items||[]).find(x=>x.id===it.id&&x.n===it.n);if(ex)ex.q=(Number(ex.q)||0)+q;else c.items.push(rec);
+  if(quiet)return true;
   save();renderAll();toast((buy?'Bought ':'Added ')+it.n+(buy?' for '+money(cost):''));return true;}
 function equipItem(c,i){const x=c.items[i];if(!x)return;
   if(x.k==='armor')x.loc='worn';else if(x.k==='shield'||x.k==='weapon')x.loc='held';
-  if(x.k==='armor'){c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:0,dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str};}
-  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||''};}
+  if(x.k==='armor'||x.k==='shield'){const was=x;stashWorn(c,x.k);was.loc=x.k==='armor'?'worn':'held';}
+  if(x.k==='armor'){c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:0,dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str,t:(x.t||[]).join(', '),on:{}};}
+  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||'',t:(x.t||[]).join(', ')};}
   else if(x.k==='weapon'){const tr=(x.t||[]).join(', ');const fin=(x.t||[]).indexOf('finesse')>=0||(x.rng&&!(x.t||[]).some(t=>/thrown/.test(t)));
     c.weapons.push({n:x.n,cat:x.cat||'simple',abil:fin?'dex':'str',rune:0,strike:0,dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
   save();renderAll();toast('Equipped '+x.n);}
 function renderStrip(c,d){
   const st=(l,v)=>'<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';
   $('#strip').innerHTML='<div class="ident"><strong>'+esc(c.name)+'</strong><span class="muted">Level '+d.lvl+' '+esc(d.anc.n)+' '+esc(d.cls.n)+'</span></div>'+
-    '<div class="stats">'+st('HP',d.hp)+st('AC',d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
+    '<div class="stats">'+st('HP',(c.play&&c.play.hp!=null&&playHp(c,d)<d.hp)?playHp(c,d)+'<small>/'+d.hp+'</small>':d.hp)+st('AC',d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
     '<div class="mods">'+A.map(a=>'<span class="tip" tabindex="0" data-tip="'+esc(abTip(d,a))+'">'+AS[a]+' '+sg(d.m[a])+(d.m[a]!==d.mp[a]?'*':'')+'</span>').join('')+'</div>';}
 function renderTabs(d){$('#tabs').innerHTML=TABS.map(t=>{const n=d.W.filter(w=>w.t===t[0]).length;return '<button class="tab" role="tab" aria-selected="'+(t[0]===tab)+'" data-tab="'+t[0]+'">'+t[1]+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');}
 function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x.id+'"'+(x.id===db.cur?' selected':'')+'>'+esc(x.name)+'</option>').join('');}
@@ -828,7 +1110,7 @@ function renderSide(){try{const c=cur(),d=derive(c);renderStrip(c,d);renderTabs(
 function renderAll(){
   const c=cur();let d;
   try{d=derive(c);const a=document.activeElement,fp=a&&a.dataset?a.dataset.p:null;
-    renderStrip(c,d);renderTabs(d);renderSel();$('#panel').innerHTML=PANELS[tab](c,d);
+    renderStrip(c,d);renderTabs(d);renderSel();$('#panel').innerHTML=backupBanner()+PANELS[tab](c,d);
     if(fp){const e=document.querySelector('[data-p="'+fp.replace(/"/g,'\\"')+'"]');if(e&&e.focus)try{e.focus({preventScroll:true});}catch(x){}}}
   catch(e){console.error(e);$('#panel').innerHTML='<div class="card"><h2>Something broke</h2><p>'+esc(e.message)+'</p><p class="muted">Your characters are safe. Try another tab or reload.</p></div>';}}
 
@@ -951,23 +1233,39 @@ function importData(txt){
     arr.forEach(x=>{if(x&&typeof x==='object'&&x.name!==undefined){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;n++;}});
     save();renderAll();say(n?'Imported '+n+' character(s).':'Nothing to import.');}
   catch(e){say('That is not valid JSON.');}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='rmode')RMODE=e.target.value;});
 $('#pk').addEventListener('input',e=>{if(e.target.id==='pkq'&&PK){PK.q=e.target.value;PK.show=40;pkRender();}});
-$('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;pkRender();});
+$('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;if(k==='ck')$('#pkc').innerHTML=pkControls();pkRender();});
 $('#pk').addEventListener('click',e=>{
   if(e.target===$('#pk')||e.target.closest('[data-pkclose]')){closePk();return;}
   if(e.target.closest('[data-pkmore]')){PK.show+=60;pkRender();return;}
+  const wz=e.target.closest('[data-wiz]');if(wz&&PK&&PK.mode==='wiz'){const c=cur();if(wz.dataset.wiz==='up'){c.level=Math.min(20,(Number(c.level)||1)+1);save();closePk();renderAll();toast('Now level '+c.level+'. Use the Open buttons to make your choices.');}
+    else{tab=wz.dataset.tab;c.level=c.level;closePk();renderAll();}return;}
   const b=e.target.closest('[data-pkpick]');if(!b||!PK)return;const it=PK.list[Number(b.dataset.pkpick)];const c=cur(),s=PK.spec;
   if(PK.mode==='feat')pickFeat(it,s);
   else if(PK.mode==='spell'){c.spells.push({id:it.id,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
-  else if(PK.mode==='item'&&s.wear){if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str};else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||''};save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
+  else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
+  else if(PK.mode==='rune'){if(s.kind==='weapon'){const w=c.weapons[s.wi];if(w){w.pr=(w.pr||[]).concat([it.n]);}}else{c.armor.prn=(c.armor.prn||[]).concat([it.n]);}save();closePk();renderAll();toast('Added '+it.n+' rune');}
+  else if(PK.mode==='creature'){if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
   else{c.bgId=it.id;c.bgName=it.n;c.bgSkill=it.sk.length===1?it.sk[0]:(it.sk.indexOf(c.bgSkill)>=0?c.bgSkill:'');c.bgLore=(it.lore[0]||'').replace(/ Lore$/,'');c.bgFeat=it.feat||'';c.bgA=it.b[0]&&it.b[0].length===1?it.b[0][0]:'';c.bgB='';save();closePk();renderAll();}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!t.readOnly)return;e.preventDefault();histGo(e.shiftKey?1:-1);}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;e.preventDefault();histGo(1);}});
 document.addEventListener('click',e=>{
   if($('#pk').contains(e.target))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{history.replaceState(null,'','#'+tab);}catch(x){}renderAll();return;}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,c=cur(),i=parseInt(b.dataset.i,10),d=derive(c);
+  if(act==='pick-creature'){need('companion').then(()=>openPk('creature',{lvl:d.lvl},'creatures','Creatures and eidolons'));return;}
+  if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Property runes for '+(b.dataset.k==='weapon'?'a weapon':'armor'));return;}
+  if(act==='levelup'){openLevelUp();return;}
+  if(act==='undo'){histGo(-1);return;}
+  if(act==='redo'){histGo(1);return;}
+  if(act==='bk-one'){downloadBackup(false);return;}
+  if(act==='bk-all'){downloadBackup(true);renderAll();return;}
+  if(act==='bk-snooze'){db.snz=Date.now()+7*DAY;save();renderAll();return;}
+  if(act==='share'){shareLink().then(u=>{if(!u)return;const i=$('#shr');if(i){i.style.display='block';i.value=u;i.select();}copyText(u,i||undefined);if(u.length>6000)toast('Long link ('+u.length+' characters); some apps may cut it off. Use a file for big characters.');});return;}
   if(act==='pick-bg'){openPk('bg',{},'rules','Choose a background');return;}
   if(act==='pick-feat'){const sp={ty:b.dataset.ty,level:Number(b.dataset.l),slot:b.dataset.k,anc:d.anc.id,cls:d.cls.id};openPk('feat',sp,'feats','Choose a '+b.dataset.ty+' feat (level '+b.dataset.l+')');return;}
   if(act==='pick-xfeat'){openPk('feat',{ty:'any',level:20,xi:i,anc:d.anc.id,cls:d.cls.id},'feats','Choose a feat');return;}
@@ -993,11 +1291,32 @@ document.addEventListener('click',e=>{
   else if(act==='add-xfeat'){c.extraFeats=(c.extraFeats||[]).concat([{l:'',n:''}]);}
   else if(act==='del-xfeat'){c.extraFeats.splice(i,1);}
   else if(act==='add-weapon'){c.weapons=(c.weapons||[]).concat([{n:'',cat:'simple',abil:'str',rune:0,strike:0,dmg:'',tr:''}]);}
+  else if(act==='rune-del'){const j=Number(b.dataset.j),wi=Number(b.dataset.wi);if(b.dataset.k==='weapon'){const w=c.weapons[wi];if(w&&w.pr)w.pr.splice(j,1);}else if(c.armor.prn)c.armor.prn.splice(j,1);}
+  else if(act==='play-dmg'||act==='play-heal'||act==='play-temp'){const P=c.play,n=parseInt(($('#plAmt')||{}).value,10);if(!(n>=0)){toast('Enter an amount first.');return;}
+    let hp=playHp(c,d);
+    if(act==='play-dmg'){let x=n;const t=Number(P.tmp)||0;const a=Math.min(t,x);P.tmp=t-a;x-=a;const was=hp;hp=Math.max(0,hp-x);P.hp=hp;
+      if(was>0&&hp===0){setCondV(P,'dying','Dying',1+condV(P,'wounded'));toast('You are at 0 HP: Dying '+(1+condV(P,'wounded'))+'.');}}
+    else if(act==='play-heal'){const was=hp;hp=Math.min(d.hp,hp+n);P.hp=hp;if(was===0&&hp>0&&condV(P,'dying')>0){setCondV(P,'dying','Dying',0);setCondV(P,'wounded','Wounded',condV(P,'wounded')+1);toast('Back on your feet. Wounded '+condV(P,'wounded')+'.');}}
+    else P.tmp=n;}
+  else if(act==='play-full'){c.play.hp=null;c.play.tmp=0;}
+  else if(act==='play-hero'){const n=Number(b.dataset.n);c.play.hero=(c.play.hero===n)?n-1:n;}
+  else if(act==='play-hero-spend'){if(c.play.hero>0){c.play.hero--;toast('Hero point spent: reroll a check and keep the new result.');}else toast('No hero points left.');}
+  else if(act==='play-hero-all'){c.play.hero=0;setCondV(c.play,'dying','Dying',0);toast('Dying removed. You stay at 0 HP and do not gain Wounded.');}
+  else if(act==='play-cv'){const P=c.play,id=b.dataset.id,nm=id.charAt(0).toUpperCase()+id.slice(1),cd=DATA.companion&&DATA.companion.conditions.find(y=>y.id===id);setCondV(P,id,cd?cd.n:nm,condV(P,id)+Number(b.dataset.d));}
+  else if(act==='play-cdel'){const P=c.play;P.conds=P.conds.filter(x=>x.id!==b.dataset.id);}
+  else if(act==='play-cadd'){const P=c.play,el=$('#plCs'),cd=DATA.companion&&DATA.companion.conditions.find(y=>y.id===(el&&el.value));if(!cd)return;const ex=P.conds.find(y=>y.id===cd.id);if(ex){if(ex.v!=null)ex.v++;}else P.conds.push({id:cd.id,n:cd.n,v:cd.v?1:null});}
+  else if(act==='play-focus'){const P=c.play,fm=parseInt(c.sp.fmax,10)||0,cur=P.fcur==null?fm:Math.min(P.fcur,fm),n=Number(b.dataset.n);P.fcur=(cur===n)?n-1:n;}
+  else if(act==='play-refocus'){const P=c.play,fm=parseInt(c.sp.fmax,10)||0,cur=P.fcur==null?fm:Math.min(P.fcur,fm);P.fcur=Math.min(fm,cur+1);toast('Refocused: '+P.fcur+' of '+fm+' focus points.');}
+  else if(act==='play-slot'){const P=c.play,r=b.dataset.r,tot=Number((c.sp.slots||{})[r])||0,used=Math.min(tot,Number(P.used[r])||0),av=tot-used,n=Number(b.dataset.n);P.used[r]=Math.max(0,Math.min(tot,n<=av?used+1:used-1));}
+  else if(act==='play-uadd'){c.play.uses=(c.play.uses||[]).concat([{n:'',cur:1,max:1,per:'day'}]);}
+  else if(act==='play-udel'){c.play.uses.splice(i,1);}
+  else if(act==='play-rest'){const h=playRest(c,d);toast('Rested: healed '+h+' HP (halve it by hand if you rested badly).');}
+  else if(act==='play-enc'){(c.play.uses||[]).forEach(u=>{if(u.per==='enc')u.cur=u.max;});(c.pets||[]).forEach(q=>{q.turn={a:3,r:1};});toast('New encounter: encounter abilities and turn trackers refreshed.');}
   else if(act==='del-weapon'){c.weapons.splice(i,1);}
   else if(act==='add-item'){c.items=(c.items||[]).concat([{n:'',q:1,b:0}]);}
   else if(act==='del-item'){c.items.splice(i,1);}
-  else if(act==='clear-armor'){c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''};}
-  else if(act==='clear-shield'){c.shield={n:'',bonus:2,hardness:'',hp:''};}
+  else if(act==='clear-armor'){stashWorn(c,'armor');c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:'',t:'',on:{}};}
+  else if(act==='clear-shield'){stashWorn(c,'shield');c.shield={n:'',bonus:2,hardness:'',hp:'',t:''};}
   else if(act==='equip'){equipItem(c,i);return;}
   else if(act==='del-spell'){c.spells.splice(i,1);}
   else if(act==='add-pet'){c.pets=(c.pets||[]).concat([normPet({k:b.dataset.k||'Animal companion'})]);}
@@ -1026,6 +1345,8 @@ document.addEventListener('click',e=>{
     const ex=q.conds.find(y=>y.id===cd.id);if(ex){if(ex.v!=null)ex.v++;}else q.conds.push({id:cd.id,n:cd.n,v:cd.v?1:null});}
   else if(act==='pet-cond'){const q=c.pets[i],j=parseInt(b.dataset.j,10),x=q.conds[j];x.v+=Number(b.dataset.d);if(x.v<1)q.conds.splice(j,1);}
   else if(act==='pet-cond-del'){c.pets[i].conds.splice(parseInt(b.dataset.j,10),1);}
+  else if(act==='roll-expr'){const e=($('#rexpr')||{}).value||'';const m=/^\s*(\d*)d(\d+)\s*([+-]\s*\d+)?\s*$/i.exec(e);if(!m){toast('Try something like 2d6+3 or d20+7.');return;}const n=Number(m[1]||1),f=Number(m[2]),k=Number((m[3]||'0').replace(/\s/g,''));if(n>50||f>1000){toast('That is too many dice.');return;}let t=0;const ds=[];for(let q=0;q<n;q++){const r=rnd(f);ds.push(r);t+=r;}logRoll('Dice',esc(e.trim())+': ['+ds.join(', ')+']'+(k?' '+sg(k):'')+' = <b>'+(t+k)+'</b>');return;}
+  else if(act==='roll-flat'){const q=rnd(20),dc=Number(b.dataset.dc);logRoll('Flat check','DC '+dc+': d20 ('+q+') = <b>'+(q>=dc?'success':'failure')+'</b>');return;}
   else if(act==='roll-atk'){doStrike(b.dataset.n,Number(b.dataset.b)||0,Number(b.dataset.m)||0,b.dataset.ag==='1');return;}
   else if(act==='roll-dmg'){doDamage(b.dataset.n,b.dataset.dmg,b.dataset.crit==='1');return;}
   else if(act==='roll-chk'){doCheck(b.dataset.n,Number(b.dataset.b)||0,b.dataset.l);return;}
@@ -1050,7 +1371,11 @@ function boot(){
   if(!db.cur||!db.chars.some(c=>c.id===db.cur))db.cur=db.chars[0].id;
   const h0=location.hash.slice(1);if(PANELS[h0])tab=h0;
   $('#foot').innerHTML='Hearthbook is an unofficial fan tool. It is not published, endorsed, or specifically approved by Paizo. Rules content is © Paizo Inc. and is used under the <a href="https://paizo.com/orclicense" target="_blank" rel="noopener">ORC License</a> and Paizo\'s Community Use Policy; this tool is free to use and must stay free. Data prepared from the Foundry VTT Pathfinder 2e system (<a href="https://github.com/foundryvtt/pf2e" target="_blank" rel="noopener">foundryvtt/pf2e</a>). Full text links go to the <a href="https://2e.aonprd.com" target="_blank" rel="noopener">Archives of Nethys</a>. Pathfinder is a trademark of Paizo Inc. Characters are stored only in this browser.';
-  renderAll();}
+  save();HIST.u=[];HIST.r=[];
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+  renderAll();
+  if(/^#share=/.test(location.hash)){const h=location.hash.slice(7);readShare(h).then(x=>{history.replaceState(null,'',location.pathname);
+    if(!x){toast('That share link is damaged.');return;}if(confirm('Import "'+(x.name||'a character')+'" from this share link?')){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;save();renderAll();toast('Imported '+(c.name||'character'));}});}}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
 window.__hb={derive,cur,db:()=>db,DATA,IDX};
