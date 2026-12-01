@@ -109,6 +109,7 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .fxs{display:grid;gap:6px;max-height:420px;overflow:auto}.fxl{align-items:flex-start}
 .runes-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.warn-i{color:var(--warn);font-size:.85rem}
 .pr-ok{color:var(--ok);font-weight:700}.pr-bad{color:var(--bad);font-weight:700}.pr-q{color:var(--muted)}
+.stps{display:flex;flex-wrap:wrap;gap:10px}.stp{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--line);padding:4px 8px;border-radius:6px}.stp b{min-width:1.2em;text-align:center}.slr{margin:6px 0}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -217,7 +218,7 @@ const SIZE={tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Garg
 const XTRA={champion:{picks:1,pn:"your deity's skill",cast:'cha',trad:'divine'},cleric:{picks:1,pn:"your deity's skill",trad:'divine'},druid:{picks:1,pn:'your druidic order skill',trad:'primal'},
   fighter:{picks:1,pn:'Acrobatics or Athletics'},rogue:{picks:1,pn:'your racket skill'},sorcerer:{picks:2,pn:'your bloodline skills'},witch:{picks:1,pn:'your patron skill'},
   wizard:{trad:'arcane'},bard:{trad:'occult'},monk:{cast:'wis',trad:'divine'},ranger:{cast:'wis',trad:'primal'}};
-const TABS=[['basics','Hero'],['abil','Ability scores'],['skills','Skills'],['feats','Feats'],['prof','Proficiencies'],['spells','Spells'],['gear','Gear'],['pets','Companions'],['plan','Level plan'],['sheet','Sheet'],['data','Characters & data']];
+const TABS=[['basics','Hero'],['abil','Ability scores'],['skills','Skills'],['feats','Feats'],['prof','Proficiencies'],['spells','Spells'],['gear','Gear'],['play','Play'],['pets','Companions'],['plan','Level plan'],['sheet','Sheet'],['data','Characters & data']];
 const OLD_ANC={59:'dwarf',60:'elf',61:'gnome',62:'goblin',63:'halfling',64:'human',65:'leshy',66:'orc',0:'custom'};
 const OLD_CLS={56:'alchemist',57:'barbarian',32:'bard',58:'champion',33:'cleric',34:'druid',35:'fighter',60:'monk',36:'ranger',37:'rogue',62:'sorcerer',39:'wizard',38:'witch',0:'custom'};
 
@@ -254,7 +255,7 @@ function blank(){
   const c={id:uid(),name:'New hero',player:'',deity:'',notes:'',level:1,ancId:'human',customAnc:customAnc(),heritage:'',langs:[],langOther:'',clsId:'fighter',customCls:{n:'Custom class',hp:8,sk:3,cf1:true},
     bgId:'',bgName:'',bgSkill:'',bgLore:'',bgFeat:'',bgA:'',bgB:'',ancFree:[],free1:['','','',''],boosts:{5:[],10:[],15:[],20:[]},
     freeSkills:[],classPicks:[],lores:[],inc:{},feats:{},featIds:{},extraFeats:[],armor:{n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''},shield:{n:'',bonus:2,hardness:'',hp:''},
-    weapons:[],items:[],coin:{pp:0,gp:15,sp:0,cp:0},spells:[],sp:{slots:{},list:{},focus:''},pets:[],hpBonus:0,speedBonus:0,cond:[],sub:{},rankOv:{},cast:''};
+    weapons:[],items:[],coin:{pp:0,gp:15,sp:0,cp:0},spells:[],sp:{slots:{},list:{},focus:''},pets:[],play:{hp:null,tmp:0,hero:1,fcur:null,used:{},conds:[],uses:[]},hpBonus:0,speedBonus:0,cond:[],sub:{},rankOv:{},cast:''};
   classDefaults(c);return c;}
 function sample(){
   const c=blank();Object.assign(c,{name:'Wren (example)',notes:'Example character so you can see the builder working. Rename it or press New.',ancId:'elf',heritage:'Woodland Elf',clsId:'rogue',
@@ -278,6 +279,7 @@ function migrate(c){
   c.armor=Object.assign({n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:''},c.armor||{});c.shield=c.shield||{n:'',bonus:2,hardness:'',hp:''};
   c.feats=c.feats||{};c.inc=c.inc||{};c.boosts=c.boosts||{5:[],10:[],15:[],20:[]};c.lores=c.lores||[];c.cond=c.cond||[];c.items=c.items||[];c.weapons=c.weapons||[];c.extraFeats=c.extraFeats||[];c.col=c.col||{tac:[],prep:[],app:[],prim:'',run:''};
   c.items.forEach(i=>{if(typeof i.b==='string'){const s=i.b.trim().toLowerCase();i.b=s==='l'?0.1:(parseFloat(s)||0);}});
+  c.play=Object.assign({hp:null,tmp:0,hero:1,fcur:null,used:{},conds:[],uses:[]},c.play||{});c.sp.fmax=c.sp.fmax==null?'':c.sp.fmax;
   c.pets=c.pets.map(normPet);c.bgId=c.bgId||'';c.cast=c.cast||'';return c;}
 
 /* ================= rules engine ================= */
@@ -375,6 +377,15 @@ function derive(c){
    d.ac+=T('ac');d.acShield+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
    d.speed=Math.max(0,d.speed+T('land-speed'));d.init=d.per+T('initiative');
    d.skills.forEach(x=>{const k=x.n.toLowerCase();if(S[k]){x.mod+=S[k].total;x.fx=S[k].total;}});}
+  // conditions of the character: status penalties (only the worst status penalty applies to any one roll)
+  {const cv=id=>{const x=((c.play&&c.play.conds)||[]).find(y=>y.id===id);return x?(x.v==null?1:x.v):0;};
+   const all=Math.max(cv('frightened'),cv('sickened')),sp={str:cv('enfeebled'),dex:cv('clumsy'),con:cv('drained'),int:cv('stupefied'),wis:cv('stupefied'),cha:cv('stupefied')};
+   const pen=a=>-Math.max(all,sp[a]||0);d.cpen=pen;d.condAny=!!(all||Object.keys(sp).some(k=>sp[k]));
+   if(d.condAny){const ap=(k,a)=>{d[k]+=pen(a);};ap('ac','dex');d.acShield+=pen('dex');ap('fort','con');ap('ref','dex');ap('will','wis');ap('per','wis');d.init+=pen('wis');ap('cdc',c.keyAttr||'str');
+     if(d.spAtk!=null){d.spAtk+=pen(c.cast||'int');d.spDc+=pen(c.cast||'int');}
+     d.skills.forEach(x=>{const q=pen(x.k);if(q){x.mod+=q;x.cp=q;}});}
+   d.drained=cv('drained');d.dyingV=cv('dying');d.woundedV=cv('wounded');d.doomedV=cv('doomed');
+   if(d.drained){d.hp=Math.max(1,d.hp-d.drained*lvl);d.hpParts.push({l:'Drained '+d.drained+' x level '+lvl,v:-d.drained*lvl});}}
   // languages
   d.langFixed=anc.lang.slice();d.langN=Math.max(0,m1.int)+Math.max(0,mp.int-m1.int)+(anc.xlc||0);
   // feat slots straight from the class tables in the data
@@ -459,7 +470,7 @@ function prereqs(c,d,f){if(!f||!f.p||!f.p.length)return [];const names=featNames
 const prMark=r=>r==='ok'?'<span class="pr-ok" title="Met">✓</span>':r==='bad'?'<span class="pr-bad" title="Not met">✗</span>':'<span class="pr-q" title="Check by hand">?</span>';
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
   const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
-  let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];
+  let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];if(d.cpen&&d.condAny&&d.cpen(ab)){atk+=d.cpen(ab);nt.push('condition '+d.cpen(ab));}
   if(on.sweep){atk+=1;nt.push('sweep +1');}if(on.backswing){atk+=1;nt.push('backswing +1');}
   if(T.indexOf('kickback')>=0&&d.m.str<2){atk-=2;nt.push('kickback -2 (Str below +2)');}
   let dmg=w.dmg||'';const mm=/^(\d+)d(\d+)\s*(.*)$/.exec(dmg);let out=dmg;
@@ -817,6 +828,41 @@ function addCreature(c,it){
   const pet=normPet({n:it.n,k:it.t.indexOf('animal')>=0?'Animal companion':'Other',lvl:String(it.lv),sz:SZN[it.sz]||'',hp:it.hp,ac:it.ac,per:it.p,fort:it.f,ref:it.rf,will:it.w,spd:it.sp,sn:it.sn.join(', '),
     strikes:(it.st||[]).map(x=>({n:x.n,atk:x.b,dmg:x.d,tr:x.t.join(', ')})),acts,nt});
   c.pets=(c.pets||[]).concat([pet]);}
+
+/* ================= play tab: current HP, conditions, focus, slots, rest ================= */
+let PLOAD=false;
+function playHp(c,d){const P=c.play;return P.hp==null?d.hp:Math.min(P.hp,d.hp);}
+function setCondV(P,id,n,v){const i=P.conds.findIndex(x=>x.id===id);if(v<=0){if(i>=0)P.conds.splice(i,1);return;}if(i>=0)P.conds[i].v=v;else P.conds.push({id,n,v});}
+function condV(P,id){const x=P.conds.find(y=>y.id===id);return x?(x.v==null?1:x.v):0;}
+function pPlay(c,d){
+  if(!DATA.companion&&!PLOAD){PLOAD=true;need('companion').then(()=>{PLOAD=false;if(tab==='play')renderAll();}).catch(()=>{PLOAD=false;});}
+  const P=c.play,hp=playHp(c,d),mx=d.hp,pct=mx?Math.max(0,Math.min(100,hp/mx*100)):0,CD=(DATA.companion&&DATA.companion.conditions)||[];
+  const stp=(id,lab)=>'<div class="stp"><span>'+lab+'</span><button class="btn sm" data-act="play-cv" data-id="'+id+'" data-d="-1" aria-label="Lower '+lab+'">−</button><b>'+condV(P,id)+'</b><button class="btn sm" data-act="play-cv" data-id="'+id+'" data-d="1" aria-label="Raise '+lab+'">+</button></div>';
+  const hero=[1,2,3].map(n=>'<button class="pip'+(n<=(P.hero||0)?' on':'')+'" data-act="play-hero" data-n="'+n+'" aria-label="Hero point '+n+'">★</button>').join('');
+  const fm=parseInt(c.sp.fmax,10)||0,fc=P.fcur==null?fm:Math.min(P.fcur,fm);
+  const fpips=fm?Array.from({length:fm},(_,i)=>'<button class="pip'+(i<fc?' on':'')+'" data-act="play-focus" data-n="'+(i+1)+'" aria-label="Focus point '+(i+1)+'">◆</button>').join(''):'<span class="muted">Set your focus pool size below.</span>';
+  const maxR=Math.max(1,Math.ceil(d.lvl/2));let slots='';
+  for(let r=1;r<=maxR;r++){const tot=Number((c.sp.slots||{})[r])||0;if(!tot)continue;const used=Math.min(tot,Number(P.used[r])||0);
+    slots+='<div class="slr"><b>Rank '+r+'</b> '+Array.from({length:tot},(_,i)=>'<button class="pip'+(i<tot-used?' on':'')+'" data-act="play-slot" data-r="'+r+'" data-n="'+(i+1)+'" aria-label="Rank '+r+' slot '+(i+1)+(i<tot-used?' available':' used')+'">●</button>').join('')+' <small class="muted">'+(tot-used)+' of '+tot+' left</small></div>';}
+  const conds=P.conds.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).map(x=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip" title="'+esc(cd?cd.d:'')+'"><b>'+esc(x.n)+'</b>'+(x.v!=null?' '+x.v+' <button data-act="play-cv" data-id="'+x.id+'" data-d="-1" aria-label="Lower">−</button><button data-act="play-cv" data-id="'+x.id+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="play-cdel" data-id="'+x.id+'" aria-label="Remove">×</button></span>';}).join('');
+  const uses=(P.uses||[]).map((u,i)=>'<div class="rowx" style="grid-template-columns:1fr 70px 70px auto auto"><label class="f"><span>Ability</span>'+inp('play.uses.'+i+'.n',u.n,{r:0,ph:'e.g. Lay on Hands'})+'</label>'+
+    '<label class="f"><span>Left</span>'+inp('play.uses.'+i+'.cur',u.cur,{type:'number',n:1,min:0,r:1})+'</label><label class="f"><span>Max</span>'+inp('play.uses.'+i+'.max',u.max,{type:'number',n:1,min:0,r:1})+'</label>'+
+    '<label class="f"><span>Resets</span>'+sel('play.uses.'+i+'.per',[['day','each day'],['enc','each encounter'],['none','never']],u.per||'day')+'</label><button class="btn sm danger" data-act="play-udel" data-i="'+i+'">Remove</button></div>').join('');
+  const cond=d.condAny?'<div class="note">Active penalties: '+['frightened','sickened','clumsy','enfeebled','stupefied','drained'].filter(k=>condV(P,k)).map(k=>k+' '+condV(P,k)).join(', ')+' are applied to AC, saves, Perception, skills, attacks and DCs (only the worst status penalty counts on any one roll). Drained '+(d.drained?'also lowers your maximum HP by '+d.drained*d.lvl+'. ':'')+'Other conditions are only tracked, not applied.</div>':'';
+  return '<section class="card"><h2>Hit points</h2><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+mx+(Number(P.tmp)?' <span class="pill">+'+P.tmp+' temp</span>':'')+'</div></div>'+
+    '<div class="toolbar" style="margin-top:8px"><input id="plAmt" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="play-dmg">Damage</button><button class="btn sm" data-act="play-heal">Heal</button><button class="btn sm" data-act="play-temp">Set temp HP</button><button class="btn sm" data-act="play-full">Full HP</button></div>'+
+    '<h3>Death and dying</h3><div class="stps">'+stp('dying','Dying')+stp('wounded','Wounded')+stp('doomed','Doomed')+stp('drained','Drained')+'</div>'+
+    '<p class="muted"><small>Going to 0 HP sets Dying to 1 plus your Wounded value (you lose the dying condition by being healed above 0 HP, which raises Wounded by 1). A critical hit that drops you adds one more Dying: use +.</small></p>'+
+    '<h3>Hero points</h3><div class="pips" role="group" aria-label="Hero points">'+hero+'</div> <button class="btn sm" data-act="play-hero-spend">Spend 1 (reroll)</button> <button class="btn sm" data-act="play-hero-all" title="Spend all hero points to avoid dying">Spend all (cheat death)</button></section>'+
+    '<section class="card"><h2>Rest and refresh</h2><div class="toolbar"><button class="btn primary" data-act="play-rest">Rest 8 hours and prepare</button><button class="btn" data-act="play-refocus">Refocus (+1 focus)</button><button class="btn" data-act="play-enc">New encounter</button></div>'+
+    '<p class="muted"><small>Resting heals your Constitution modifier (minimum 1) times your level, lowers Doomed and Drained by 1, refills spell slots, your focus pool and daily abilities. Refocus gives back 1 focus point. A new encounter refreshes the "each encounter" abilities and your creatures\' turn trackers. Hearthbook cannot tell if you rested badly: halve the healing by hand.</small></p></section>'+
+    '<section class="card"><h2>Focus and spell slots</h2><div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:6px"><span>Focus pool size</span>'+inp('sp.fmax',c.sp.fmax,{type:'number',n:1,min:0,max:3,w:'70px',r:1})+'</label><div class="pips" role="group" aria-label="Focus points">'+fpips+'</div></div>'+
+    (slots?'<h3>Spell slots (tap a slot to mark it used)</h3>'+slots:'<p class="muted">Enter your slots per rank on the Spells tab to track them here.</p>')+'</section>'+
+    '<section class="card"><h2>Conditions</h2>'+cond+'<div class="chips">'+(conds||'<span class="muted">None.</span>')+'</div><div class="toolbar" style="margin-top:8px"><select id="plCs" style="width:auto;max-width:240px">'+CD.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).slice().sort((a,b)=>a.n.localeCompare(b.n)).map(x=>'<option value="'+x.id+'">'+esc(x.n)+(x.v?' (valued)':'')+'</option>').join('')+'</select><button class="btn sm" data-act="play-cadd">Add condition</button></div></section>'+
+    '<section class="card"><h2>Daily and per-encounter abilities</h2>'+(uses||'<p class="muted" style="margin-top:0">Track things like Lay on Hands, Rage rounds or a potion supply.</p>')+'<button class="btn sm" data-act="play-uadd">Add an ability</button></section>';}
+function playRest(c,d){const P=c.play,hp=playHp(c,d);const heal=Math.max(1,d.m.con)*d.lvl;P.hp=Math.min(d.hp,hp+heal);P.tmp=0;
+  ['doomed','drained'].forEach(id=>setCondV(P,id,id,condV(P,id)-1));
+  P.used={};P.fcur=null;(P.uses||[]).forEach(u=>{if(u.per!=='none')u.cur=u.max;});if(P.hp>0)setCondV(P,'dying','Dying',0);return heal;}
 function pPets(c,d){
   if(!DATA.companion){need('companion').then(()=>{if(tab==='pets')renderAll();}).catch(e=>{COMPERR=e.message||'error';if(tab==='pets')renderAll();});
     if(!COMPERR)return '<section class="card"><p class="muted">Loading actions and conditions…</p></section>';}
@@ -881,7 +927,7 @@ function pData(c,d){
     '<li><b>Standard rules not re-checked this session:</b> saving throw and Perception formulas, Bulk limits, highest spell rank = half level rounded up, armor Strength rule, extra skills and languages from later Intelligence boosts.</li>'+
     '<li><b>Not computed:</b> feat prerequisites, spell slot tables, subclass features beyond level 1 choices, companion statistics, conditions.</li></ul></section>';}
 
-const PANELS={basics:pBasics,abil:pAbil,skills:pSkills,feats:pFeats,prof:pProf,spells:pSpells,gear:pGear,pets:pPets,plan:pPlan,sheet:pSheet,data:pData};
+const PANELS={basics:pBasics,abil:pAbil,skills:pSkills,feats:pFeats,prof:pProf,spells:pSpells,gear:pGear,pets:pPets,play:pPlay,plan:pPlan,sheet:pSheet,data:pData};
 
 /* ================= browsers (feats, spells, equipment, backgrounds) ================= */
 let PK=null;
@@ -1007,7 +1053,7 @@ function equipItem(c,i){const x=c.items[i];if(!x)return;
 function renderStrip(c,d){
   const st=(l,v)=>'<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';
   $('#strip').innerHTML='<div class="ident"><strong>'+esc(c.name)+'</strong><span class="muted">Level '+d.lvl+' '+esc(d.anc.n)+' '+esc(d.cls.n)+'</span></div>'+
-    '<div class="stats">'+st('HP',d.hp)+st('AC',d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
+    '<div class="stats">'+st('HP',(c.play&&c.play.hp!=null&&playHp(c,d)<d.hp)?playHp(c,d)+'<small>/'+d.hp+'</small>':d.hp)+st('AC',d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
     '<div class="mods">'+A.map(a=>'<span class="tip" tabindex="0" data-tip="'+esc(abTip(d,a))+'">'+AS[a]+' '+sg(d.m[a])+(d.m[a]!==d.mp[a]?'*':'')+'</span>').join('')+'</div>';}
 function renderTabs(d){$('#tabs').innerHTML=TABS.map(t=>{const n=d.W.filter(w=>w.t===t[0]).length;return '<button class="tab" role="tab" aria-selected="'+(t[0]===tab)+'" data-tab="'+t[0]+'">'+t[1]+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');}
 function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x.id+'"'+(x.id===db.cur?' selected':'')+'>'+esc(x.name)+'</option>').join('');}
@@ -1185,6 +1231,26 @@ document.addEventListener('click',e=>{
   else if(act==='del-xfeat'){c.extraFeats.splice(i,1);}
   else if(act==='add-weapon'){c.weapons=(c.weapons||[]).concat([{n:'',cat:'simple',abil:'str',rune:0,strike:0,dmg:'',tr:''}]);}
   else if(act==='rune-del'){const j=Number(b.dataset.j),wi=Number(b.dataset.wi);if(b.dataset.k==='weapon'){const w=c.weapons[wi];if(w&&w.pr)w.pr.splice(j,1);}else if(c.armor.prn)c.armor.prn.splice(j,1);}
+  else if(act==='play-dmg'||act==='play-heal'||act==='play-temp'){const P=c.play,n=parseInt(($('#plAmt')||{}).value,10);if(!(n>=0)){toast('Enter an amount first.');return;}
+    let hp=playHp(c,d);
+    if(act==='play-dmg'){let x=n;const t=Number(P.tmp)||0;const a=Math.min(t,x);P.tmp=t-a;x-=a;const was=hp;hp=Math.max(0,hp-x);P.hp=hp;
+      if(was>0&&hp===0){setCondV(P,'dying','Dying',1+condV(P,'wounded'));toast('You are at 0 HP: Dying '+(1+condV(P,'wounded'))+'.');}}
+    else if(act==='play-heal'){const was=hp;hp=Math.min(d.hp,hp+n);P.hp=hp;if(was===0&&hp>0&&condV(P,'dying')>0){setCondV(P,'dying','Dying',0);setCondV(P,'wounded','Wounded',condV(P,'wounded')+1);toast('Back on your feet. Wounded '+condV(P,'wounded')+'.');}}
+    else P.tmp=n;}
+  else if(act==='play-full'){c.play.hp=null;c.play.tmp=0;}
+  else if(act==='play-hero'){const n=Number(b.dataset.n);c.play.hero=(c.play.hero===n)?n-1:n;}
+  else if(act==='play-hero-spend'){if(c.play.hero>0){c.play.hero--;toast('Hero point spent: reroll a check and keep the new result.');}else toast('No hero points left.');}
+  else if(act==='play-hero-all'){c.play.hero=0;setCondV(c.play,'dying','Dying',0);toast('Dying removed. You stay at 0 HP and do not gain Wounded.');}
+  else if(act==='play-cv'){const P=c.play,id=b.dataset.id,nm=id.charAt(0).toUpperCase()+id.slice(1),cd=DATA.companion&&DATA.companion.conditions.find(y=>y.id===id);setCondV(P,id,cd?cd.n:nm,condV(P,id)+Number(b.dataset.d));}
+  else if(act==='play-cdel'){const P=c.play;P.conds=P.conds.filter(x=>x.id!==b.dataset.id);}
+  else if(act==='play-cadd'){const P=c.play,el=$('#plCs'),cd=DATA.companion&&DATA.companion.conditions.find(y=>y.id===(el&&el.value));if(!cd)return;const ex=P.conds.find(y=>y.id===cd.id);if(ex){if(ex.v!=null)ex.v++;}else P.conds.push({id:cd.id,n:cd.n,v:cd.v?1:null});}
+  else if(act==='play-focus'){const P=c.play,fm=parseInt(c.sp.fmax,10)||0,cur=P.fcur==null?fm:Math.min(P.fcur,fm),n=Number(b.dataset.n);P.fcur=(cur===n)?n-1:n;}
+  else if(act==='play-refocus'){const P=c.play,fm=parseInt(c.sp.fmax,10)||0,cur=P.fcur==null?fm:Math.min(P.fcur,fm);P.fcur=Math.min(fm,cur+1);toast('Refocused: '+P.fcur+' of '+fm+' focus points.');}
+  else if(act==='play-slot'){const P=c.play,r=b.dataset.r,tot=Number((c.sp.slots||{})[r])||0,used=Math.min(tot,Number(P.used[r])||0),av=tot-used,n=Number(b.dataset.n);P.used[r]=Math.max(0,Math.min(tot,n<=av?used+1:used-1));}
+  else if(act==='play-uadd'){c.play.uses=(c.play.uses||[]).concat([{n:'',cur:1,max:1,per:'day'}]);}
+  else if(act==='play-udel'){c.play.uses.splice(i,1);}
+  else if(act==='play-rest'){const h=playRest(c,d);toast('Rested: healed '+h+' HP (halve it by hand if you rested badly).');}
+  else if(act==='play-enc'){(c.play.uses||[]).forEach(u=>{if(u.per==='enc')u.cur=u.max;});(c.pets||[]).forEach(q=>{q.turn={a:3,r:1};});toast('New encounter: encounter abilities and turn trackers refreshed.');}
   else if(act==='del-weapon'){c.weapons.splice(i,1);}
   else if(act==='add-item'){c.items=(c.items||[]).concat([{n:'',q:1,b:0}]);}
   else if(act==='del-item'){c.items.splice(i,1);}
