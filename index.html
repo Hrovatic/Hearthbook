@@ -108,6 +108,7 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .tcond{display:grid;gap:4px;margin:6px 0}.trw{display:grid;gap:10px;margin-top:10px}
 .fxs{display:grid;gap:6px;max-height:420px;overflow:auto}.fxl{align-items:flex-start}
 .runes-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.warn-i{color:var(--warn);font-size:.85rem}
+.pr-ok{color:var(--ok);font-weight:700}.pr-bad{color:var(--bad);font-weight:700}.pr-q{color:var(--muted)}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -384,6 +385,9 @@ function derive(c){
   lv.gen.forEach(l=>{if(l<=lvl)S.push({k:'gen-'+l,t:'General',l,ty:'general'});});
   const order={Class:0,Ancestry:1,Skill:2,General:3};S.sort((a,b)=>a.l-b.l||order[a.t]-order[b.t]);d.slots=S;
   const open=S.filter(s=>!(c.feats||{})[s.k]).length;if(open)W.push({t:'feats',m:open+' feat slot(s) are empty.'});
+  {const F=featIdx();if(F){d.slots=S;S.forEach(sl=>{const nm=(c.feats||{})[sl.k];if(!nm)return;const f=F[String(nm).toLowerCase()];if(!f)return;
+      if(f.l>sl.l)W.push({t:'feats',m:nm+' is a level '+f.l+' feat but the slot is level '+sl.l+'.'});
+      const bad=prereqs(c,d,f).filter(x=>x.r==='bad');if(bad.length)W.push({t:'feats',m:nm+': prerequisite not met ('+bad.map(x=>x.t).join('; ')+').'});});}}
   // weapon specialization (damage) from class features
   let ws=0;cls.ft.forEach(f=>{if(f.l<=lvl&&/Weapon Specialization/.test(f.n))ws=Math.max(ws,/Greater/.test(f.n)?2:1);});d.ws=ws;
   // bulk
@@ -433,6 +437,26 @@ function stackFx(list){ // returns {sel:{total,parts}} following PF2e typing: be
       const pos=L.filter(e=>e.v>0).sort((a,b)=>b.v-a.v),neg=L.filter(e=>e.v<0).sort((a,b)=>a.v-b.v);
       pos.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});neg.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});});
     out[s]={total,parts};});return out;}
+
+/* ================= feat prerequisites ================= */
+let FIDX=null;
+function featIdx(){if(!DATA.feats)return null;if(!FIDX||FIDX.n!==DATA.feats.feats.length){FIDX={n:DATA.feats.feats.length,m:{}};DATA.feats.feats.forEach(f=>{const k=f.n.toLowerCase();if(!FIDX.m[k]||f.lg===0)FIDX.m[k]=f;});}return FIDX.m;}
+const RANKN={untrained:0,trained:1,expert:2,master:3,legendary:4};
+function prereqEval(d,names,txt){ // returns 'ok','bad' or '?'
+  const t=String(txt||'').trim(),F=featIdx()||{};const have=names;
+  const one=(x)=>{x=x.trim().replace(/^and /,'');const m=/^(untrained|trained|expert|master|legendary) in (.+)$/i.exec(x);
+    if(m){const need=RANKN[m[1].toLowerCase()];const parts=m[2].split(/\s*(?:,|\bor\b|\band\b)\s*/i).filter(Boolean);
+      const get=n=>{const nn=n.trim();const k=/^fortitude/i.test(nn)?'fort':/^reflex/i.test(nn)?'ref':/^will/i.test(nn)?'will':/^perception/i.test(nn)?'per':null;
+        if(k)return d.R[k]?d.R[k].rank:null;const sk=Object.keys(d.rk||{}).concat(SK.map(a=>a[0]));const key=SK.map(a=>a[0]).find(a=>a.toLowerCase()===nn.toLowerCase());if(key)return (d.rk||{})[key]||0;
+        if(/ lore$/i.test(nn)){const lk=Object.keys(d.rk||{}).find(a=>a.toLowerCase()==='lore: '+nn.toLowerCase().replace(/ lore$/,''));return lk?d.rk[lk]:0;}return null;};
+      const vals=parts.map(get);if(vals.some(v=>v==null))return '?';const isOr=/\bor\b/i.test(m[2]);return (isOr?vals.some(v=>v>=need):vals.every(v=>v>=need))?'ok':'bad';}
+    const alts=x.split(/\s+or\s+/i);const known=alts.map(a=>F[a.trim().toLowerCase()]?a.trim().toLowerCase():null);
+    if(known.every(Boolean))return known.some(a=>have.indexOf(a)>=0)?'ok':'bad';
+    return '?';};
+  const r=one(t);return r;}
+function prereqs(c,d,f){if(!f||!f.p||!f.p.length)return [];const names=featNames(c,d.cls,d.lvl).map(n=>String(n).toLowerCase().trim());
+  return f.p.map(x=>({t:x,r:prereqEval(d,names,x)}));}
+const prMark=r=>r==='ok'?'<span class="pr-ok" title="Met">✓</span>':r==='bad'?'<span class="pr-bad" title="Not met">✗</span>':'<span class="pr-q" title="Check by hand">?</span>';
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
   const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
   let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];
@@ -931,7 +955,7 @@ function pkFilter(){
   return out;}
 function pkRow(it,i){
   const m=PK.mode;let head='',body='',btn='';
-  if(m==='feat'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+(it.a?' · '+acts[it.a]:'')+'</span> '+lgTag(it)+(it.ded?'<span class="pill">Dedication</span>':'')+'<br>'+traitsRow(it.t)+(it.p?'<br><small>Prerequisites: '+esc(it.p.join('; '))+'</small>':'');
+  if(m==='feat'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+(it.a?' · '+acts[it.a]:'')+'</span> '+lgTag(it)+(it.ded?'<span class="pill">Dedication</span>':'')+'<br>'+traitsRow(it.t)+(it.p?'<br><small>Prerequisites: '+(PK.d?prereqs(cur(),PK.d,it):[]).map(x=>prMark(x.r)+' '+esc(x.t)).join('; ')+'</small>':'');
     body=descBlock(it.d,it.n);btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
   else if(m==='spell'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+(it.t.indexOf('cantrip')>=0?'Cantrip':'Rank '+it.rk)+'</span> '+lgTag(it)+'<br>'+it.tr.map(t=>'<span class="pill">'+title(t)+'</span>').join('')+traitsRow(it.t.filter(x=>x!=='cantrip'));
     body=spellDesc(it);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
@@ -950,6 +974,7 @@ function pkRow(it,i){
     body=descBlock(it.d,it.n+' background');btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
   return '<div class="prow"><div class="ph"><div>'+head+'</div>'+btn+'</div>'+body+'</div>';}
 function pkRender(){
+  try{PK.d=derive(cur());}catch(e){PK.d=null;}
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
   $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
