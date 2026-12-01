@@ -103,6 +103,7 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .pkh .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .pkc{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
 .pkb{overflow:auto;padding:8px 14px 14px;flex:1}
+.sb{margin-top:6px;font-size:.92rem;display:grid;gap:3px}.sb .sbA{white-space:pre-line;margin-top:4px;padding-top:4px;border-top:1px dotted var(--line)}.sb span{margin-right:6px}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -653,12 +654,55 @@ function petCard(c,d,p,i){
     '<h3>Strikes</h3>'+(strikes||'<p class="muted" style="margin:0 0 6px">No strikes yet.</p>')+'<button class="btn sm" data-act="pet-strike-add" data-i="'+i+'">Add a strike</button>'+
     '<h3>Actions and abilities</h3>'+(acts||'<p class="muted" style="margin:0 0 6px">None yet. Pick from the library or add your own.</p>')+'<div class="toolbar"><button class="btn sm primary" data-act="pet-pick-act" data-i="'+i+'">Add from the library</button><button class="btn sm" data-act="pet-act-add" data-i="'+i+'">Add a blank action</button></div>'+
     '<label class="f" style="margin-top:12px"><span>Notes</span><textarea data-p="'+pre+'nt">'+esc(p.nt||'')+'</textarea></label></section>';}
+
+/* ================= creature and eidolon library ================= */
+const SZN={tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Gargantuan'};
+const ABK=['str','dex','con','int','wis','cha'];
+const sgn=n=>(n>=0?'+':'−')+Math.abs(n);
+function creatureBlock(it){
+  const L=(k,v)=>v?'<div><b>'+k+'</b> '+v+'</div>':'';
+  const ab=it.ab.map((v,i)=>'<span><b>'+AS[ABK[i]]+'</b> '+sgn(v)+'</span>').join(' ');
+  const sk=Object.keys(it.sk||{}).sort().map(k=>esc(k)+' '+sgn(it.sk[k])).join(', ');
+  const st=(it.st||[]).map(x=>'<div><b>'+(x.k==='ranged'?'Ranged':'Melee')+'</b> '+esc(x.n)+' '+sgn(x.b)+(x.t.length?' ('+esc(x.t.join(', '))+')':'')+', <b>Damage</b> '+esc(x.d||'none')+(x.e&&x.e.length?' plus '+esc(x.e.join(', ')):'')+'</div>').join('');
+  const ac=(it.ac2||[]).map(a=>'<div class="sbA"><b>'+esc(a.n)+'</b> <span class="muted">'+costText(a.a)+(a.t.length?' · '+esc(a.t.join(', ')):'')+(a.fr?' · '+esc(a.fr):'')+'</span>'+(a.d?'<br>'+esc(a.d):'')+'</div>').join('');
+  const sp=(it.spl||[]).map(e=>'<div class="sbA"><b>'+esc(e.n)+'</b>'+(e.dc?' DC '+e.dc:'')+(e.atk?', attack '+sgn(e.atk):'')+'<br>'+e.sp.map(x=>(x[0]?x[0]+'th: ':'Cantrips: ')+esc(x[1])).join('; ')+'</div>').join('');
+  return '<div class="sb">'+L('Perception',sgn(it.p)+(it.sn.length?'; '+esc(it.sn.join(', ')):''))+L('Languages',esc((it.ln||[]).join(', ')))+L('Skills',sk)+'<div>'+ab+'</div>'+
+    L('AC',it.ac+(it.acd?' ('+esc(it.acd)+')':'')+'; <b>Fort</b> '+sgn(it.f)+', <b>Ref</b> '+sgn(it.rf)+', <b>Will</b> '+sgn(it.w)+(it.asv?'; '+esc(it.asv):'')+(it.svd?'; '+esc(it.svd):''))+
+    L('HP',it.hp+(it.hpd?' ('+esc(it.hpd)+')':''))+L('Immunities',esc((it.im||[]).join(', ')))+L('Resistances',esc((it.rs||[]).join(', ')))+L('Weaknesses',esc((it.wk||[]).join(', ')))+L('Speed',esc(it.sp))+st+ac+sp+
+    (it.d?'<details><summary>Description</summary><div class="desc">'+esc(it.d)+'</div></details>':'')+'<div class="muted"><small>'+esc(it.s)+' · '+lk(it.n,'Full text on AoN')+'</small></div></div>';}
+function eidolonCalc(e,lvl,vi,key){
+  const v=e.v[vi]||e.v[0]||{m:{}};const m=Object.assign({str:0,dex:0,con:0,int:0,wis:0,cha:0},v.m);
+  let ac,cap;if(v.ac!=null){ac=v.ac;cap=v.cap;}else{if(!('str' in v.m)&&!('dex' in v.m)){if(key==='dex'){m.dex=4;m.str=2;ac=1;cap=4;}else{m.str=4;m.dex=2;ac=2;cap=3;}}}
+  if(ac==null){ac=m.str>=m.dex?2:1;cap=m.str>=m.dex?3:4;}
+  const pf=r=>lvl+2*r,L=lvl;
+  const un=L>=19?3:L>=11?2:1,ua=L>=13?3:L>=5?2:1,per=L>=3?2:1,fort=L>=11?3:2,ref=L>=9?2:1,will=L>=15?3:2;
+  const keyM=Math.max(m.str,m.dex),atk=keyM+pf(ua),spec=L>=7?(ua>=3?3:2):0;
+  return{m,ac:10+Math.min(m.dex,cap)+ac+pf(un),per:m.wis+pf(per),fort:m.con+pf(fort),ref:m.dex+pf(ref),will:m.wis+pf(will),atk,dmgBonus:m.str+spec,spec,cap,itemAc:ac};}
+function eidolonBlock(e){
+  const vs=e.v.map(v=>'<div>'+(v.l?'<b>'+esc(v.l)+'</b> ':'')+Object.keys(v.m).map(k=>AS[k]+' '+sgn(v.m[k])).join(', ')+(v.ac!=null?'; +'+v.ac+' AC (+'+v.cap+' Dex cap)':'')+'</div>').join('');
+  return '<div class="sb">'+(e.blurb?'<p style="margin:0 0 6px">'+esc(e.blurb)+'</p>':'')+(e.tr?'<div><b>Tradition</b> '+esc(e.tr)+'</div>':'')+(e.t?'<div><b>Traits</b> '+esc(e.t)+'</div>':'')+(e.sz?'<div><b>Size</b> '+esc(e.sz)+'</div>':'')+(e.atk?'<div><b>Suggested attacks</b> '+esc(e.atk)+'</div>':'')+
+    '<div><b>Attributes</b> (Strength and Dexterity depend on your key attribute choice for most types)</div>'+vs+(e.sk?'<div><b>Skills</b> '+esc(e.sk)+'</div>':'')+(e.sn?'<div><b>Senses</b> '+esc(e.sn)+'</div>':'')+(e.ln?'<div><b>Languages</b> '+esc(e.ln)+'</div>':'')+(e.sp?'<div><b>Speed</b> '+esc(e.sp)+'</div>':'')+
+    '<details><summary>Eidolon abilities and rules text</summary><div class="desc">'+esc(e.ab)+'</div></details></div>';}
+function addEidolon(c,e,vi,key,lvl){
+  const k=eidolonCalc(e,lvl,vi,key);
+  const strikes=String(e.atk||'').split(/,\s*/).filter(Boolean).slice(0,2).map(a=>({n:a.replace(/\s*\(.*\)/,''),atk:k.atk,dmg:'',tr:''}));
+  const note='Eidolon statistics are worked out from the Summoner rules for level '+lvl+' (key attribute '+(key==='dex'?'Dexterity':'Strength')+'). HP is shared with the summoner. Strike damage: the unarmed damage die of your eidolon, '+sgn(k.dmgBonus)+' damage'+(k.spec?' (includes +'+k.spec+' weapon specialization)':'')+'. Not included: attribute boosts from levels 5, 10, 15 and 20, the level 17 boost, item bonuses and runes shared from your gear, and skills (they follow yours).';
+  const pet=normPet({n:e.n+' eidolon',k:'Eidolon',lvl:String(lvl),sz:String(e.sz||'').split(' ')[0],hp:'',ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:e.sp||'',sn:e.sn||'',strikes,
+    acts:[{n:'Eidolon abilities and rules ('+e.n+')',a:'p',d:e.ab},{n:'Attributes',a:'p',d:Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')}],nt:note});
+  c.pets=(c.pets||[]).concat([pet]);}
+function addCreature(c,it){
+  const sp=(it.spl||[]).map(e=>e.n+(e.dc?' (DC '+e.dc+')':'')+': '+e.sp.map(x=>(x[0]?x[0]+'th ':'cantrip ')+x[1]).join(', ')).join('\n');
+  const acts=(it.ac2||[]).map(a=>({n:a.n,a:a.a,d:a.d}));if(sp)acts.push({n:'Spells',a:'p',d:sp});
+  const nt=[it.im&&it.im.length?'Immunities: '+it.im.join(', '):'',it.rs&&it.rs.length?'Resistances: '+it.rs.join(', '):'',it.wk&&it.wk.length?'Weaknesses: '+it.wk.join(', '):'',Object.keys(it.sk||{}).length?'Skills: '+Object.keys(it.sk).map(k=>k+' '+sgn(it.sk[k])).join(', '):'','Attributes: '+it.ab.map((v,i)=>AS[ABK[i]]+' '+sgn(v)).join(', '),it.ln&&it.ln.length?'Languages: '+it.ln.join(', '):'','Source: '+it.s].filter(Boolean).join('\n');
+  const pet=normPet({n:it.n,k:it.t.indexOf('animal')>=0?'Animal companion':'Other',lvl:String(it.lv),sz:SZN[it.sz]||'',hp:it.hp,ac:it.ac,per:it.p,fort:it.f,ref:it.rf,will:it.w,spd:it.sp,sn:it.sn.join(', '),
+    strikes:(it.st||[]).map(x=>({n:x.n,atk:x.b,dmg:x.d,tr:x.t.join(', ')})),acts,nt});
+  c.pets=(c.pets||[]).concat([pet]);}
 function pPets(c,d){
   if(!DATA.companion){need('companion').then(()=>{if(tab==='pets')renderAll();}).catch(e=>{COMPERR=e.message||'error';if(tab==='pets')renderAll();});
     if(!COMPERR)return '<section class="card"><p class="muted">Loading actions and conditions…</p></section>';}
   const rows=(c.pets||[]).map((p,i)=>petCard(c,d,p,i)).join('');
-  return '<section class="card"><h2>Companions and creatures</h2><p class="muted" style="margin-top:0">Track animal companions, familiars, eidolons and mounts: hit points, strikes, actions, conditions and a three-action turn tracker. Hearthbook does not work out a creature\'s statistics. Type in the numbers from your book or '+lk('animal companions','AoN')+' ('+lk('familiars','familiars')+', '+lk('eidolons','eidolons')+'). Conditions are tracked, not applied to the numbers.'+(COMPERR?' <b>The action and condition library failed to load ('+esc(COMPERR)+').</b>':'')+'</p>'+
-    '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
+  return '<section class="card"><h2>Companions and creatures</h2><p class="muted" style="margin-top:0">Track animal companions, familiars, eidolons and mounts: hit points, strikes, actions, conditions and a three-action turn tracker. Browse about 2,000 creatures with full stat blocks and the Summoner eidolon types, add one with a click and edit anything afterwards. Eidolon numbers are worked out from the Summoner rules (without item bonuses). For anything else type in the numbers from your book or '+lk('animal companions','AoN')+' ('+lk('familiars','familiars')+', '+lk('eidolons','eidolons')+'). Conditions are tracked, not applied to the numbers.'+(COMPERR?' <b>The action and condition library failed to load ('+esc(COMPERR)+').</b>':'')+'</p>'+
+    '<div class="toolbar"><button class="btn primary" data-act="add-pet" data-k="Animal companion">Add animal companion</button><button class="btn" data-act="add-pet" data-k="Familiar">Add familiar</button><button class="btn" data-act="add-pet" data-k="Eidolon">Add eidolon</button><button class="btn" data-act="add-pet" data-k="Mount">Add mount</button><button class="btn" data-act="add-pet" data-k="Other">Add other</button><button class="btn primary" data-act="pick-creature">Browse creatures and eidolons</button>'+((c.pets||[]).length?'<button class="btn" data-act="pets-newturn">New round (reset all)</button>':'')+'</div></section>'+
     ((c.pets||[]).length?logCard():'')+rows;}
 
 function pPlan(c,d){
@@ -737,6 +781,13 @@ function pkControls(){
     h+='<select data-pk="rank"><option value="any"'+(PK.rank==='any'?' selected':'')+'>Any rank</option><option value="0"'+(PK.rank==='0'?' selected':'')+'>Cantrips</option>'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'"'+(PK.rank===String(i+1)?' selected':'')+'>Rank '+(i+1)+'</option>').join('')+'</select>';
     h+='<select data-pk="kind"><option value="spells"'+(PK.kind==='spells'?' selected':'')+'>Spells</option><option value="focus"'+(PK.kind==='focus'?' selected':'')+'>Focus spells</option><option value="rituals"'+(PK.kind==='rituals'?' selected':'')+'>Rituals</option></select>';
   }
+  if(m==='creature'){
+    h+='<select data-pk="ck"><option value="cr"'+(PK.ck==='cr'?' selected':'')+'>Creatures</option><option value="ei"'+(PK.ck==='ei'?' selected':'')+'>Eidolons (Summoner)</option></select>';
+    if(PK.ck==='cr'){h+='<select data-pk="cmin" aria-label="Minimum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmin)===i-1?' selected':'')+'>Level from '+(i-1)+'</option>').join('')+'</select>'+
+      '<select data-pk="cmax" aria-label="Maximum level">'+Array.from({length:27},(_,i)=>'<option value="'+(i-1)+'"'+(Number(PK.cmax)===i-1?' selected':'')+'>up to '+(i-1)+'</option>').join('')+'</select>'+
+      '<select data-pk="cr_"><option value="">Any rarity</option>'+['common','uncommon','rare','unique'].map(x=>'<option value="'+x+'"'+(PK.cr_===x?' selected':'')+'>'+title(x)+'</option>').join('')+'</select>'+
+      '<select data-pk="cs"><option value="name"'+(PK.cs==='name'?' selected':'')+'>Sort: name</option><option value="lvl"'+(PK.cs==='lvl'?' selected':'')+'>Sort: level</option></select>';}
+  }
   if(m==='ability'){
     h+='<select data-pk="ab">'+[['fam','Familiar abilities'],['gen','Basic, skill and exploration actions'],['all','Every action (class, ancestry, archetype…)']].map(o=>'<option value="'+o[0]+'"'+(PK.ab===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   }
@@ -752,6 +803,11 @@ function pkControls(){
 function pkFilter(){
   const m=PK.mode,s=PK.spec,q=PK.q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);let src;
   if(m==='feat')src=DATA.feats.feats;else if(m==='spell')src=DATA.spells.spells;else if(m==='item')src=DATA.equipment.items;else if(m==='ability')src=PK.ab==='fam'?DATA.companion.familiar:DATA.companion.actions;else src=DATA.rules.backgrounds;
+  if(m==='creature'){
+    if(PK.ck==='ei'){return DATA.companion.eidolons.filter(e=>!toks.length||toks.every(t=>(e.n+' '+(e.t||'')+' '+(e.tr||'')).toLowerCase().indexOf(t)>=0));}
+    const r=DATA.creatures.c.filter(it=>{if(it.lg===1&&!PK.legacy)return false;if(it.lv<Number(PK.cmin)||it.lv>Number(PK.cmax))return false;if(PK.cr_&&it.r!==PK.cr_)return false;
+      if(toks.length){const hay=(it.n+' '+it.t.join(' ')+' '+it.r).toLowerCase();for(const t of toks)if(hay.indexOf(t)<0)return false;}return true;});
+    r.sort((a,b)=>{const an=a.n.toLowerCase(),bn=b.n.toLowerCase();if(PK.cs==='lvl')return a.lv-b.lv||an.localeCompare(bn);const as=q&&an.indexOf(q)===0?0:1,bs=q&&bn.indexOf(q)===0?0:1;return as-bs||an.localeCompare(bn);});return r;}
   const out=[];
   for(let i=0;i<src.length;i++){const it=src[i];
     if(it.lg===1&&!PK.legacy)continue;
@@ -785,6 +841,12 @@ function pkRow(it,i){
   else if(m==='item'){const st=it.k==='weapon'?(' · '+esc(it.dmg||'')+' '+esc(it.cat||'')+(it.grp?' · '+esc(title(it.grp)):'')):it.k==='armor'?(' · '+esc(it.cat)+' AC +'+it.ac+', Dex cap '+it.dex+', check '+it.chk+', Speed '+it.spd+', Str '+(it.str==null?'-':it.str)):it.k==='shield'?(' · AC +'+it.ac+', Hardness '+it.hard+', HP '+it.hp):'';
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
     body=descBlock(it.d,it.n);btn=PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
+  else if(m==='creature'&&PK.ck==='ei'){const lv=Number(PK.spec.lvl)||1;
+    const opts=[];it.v.forEach((v,vi)=>{if(v.l)opts.push(['v'+vi+':'+(v.m.dex>v.m.str?'dex':'str'),v.l]);else{opts.push(['v'+vi+':str','Strength key (+4 Str, +2 Dex)']);opts.push(['v'+vi+':dex','Dexterity key (+4 Dex, +2 Str)']);}});
+    head='<b>'+esc(it.n)+' eidolon</b> <span class="muted">'+esc(it.tr||'')+'</span> '+lgTag(it);body=eidolonBlock(it);
+    btn='<div class="toolbar"><select id="eik'+i+'" aria-label="Variant">'+opts.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('')+'</select><input id="eil'+i+'" type="number" min="1" max="20" value="'+lv+'" style="width:70px" aria-label="Summoner level"><button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button></div>';}
+  else if(m==='creature'){head='<b>'+esc(it.n)+'</b> <span class="muted">Creature '+it.lv+' · '+esc(SZN[it.sz]||'')+' · AC '+it.ac+' · HP '+it.hp+'</span> '+lgTag(it)+(it.r!=='common'?'<span class="pill">'+title(it.r)+'</span>':'')+'<br>'+traitsRow(it.t);
+    body='<details><summary>Stat block</summary>'+creatureBlock(it)+'</details>';btn='<button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button>';}
   else if(m==='ability'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+costText(it.a)+(it.c&&it.c!=='.'?' · '+esc(title(it.c)):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d,it.n);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else{head='<b>'+esc(it.n)+'</b> '+lgTag(it)+'<br><small>Boosts: '+it.b.map(x=>x.length>=6?'any':x.map(a=>AS[a]).join(' or ')).join(' and ')+' · '+esc(it.sk.join(' or '))+(it.lore.length?' · '+esc(it.lore.join(', ')):'')+(it.feat?' · '+esc(it.feat):'')+'</small>';
     body=descBlock(it.d,it.n+' background');btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
@@ -793,7 +855,7 @@ function pkRender(){
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
   $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
-  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',list:[]};
+  const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:'spells',ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
   PK=defaults;const el=$('#pk');el.hidden=false;
   el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">'+esc(title)+'</h2><button class="btn sm" data-pkclose="1">Close</button></div><div class="pkc" id="pkc"></div></div><div class="pkb" id="pkr"><p class="muted">Loading '+(store==='rules'?'':'the data (a few MB, once)')+'…</p></div></div>';
   need(store).then(()=>{if(PK!==defaults)return;$('#pkc').innerHTML=pkControls();pkRender();const q=$('#pkq');if(q)q.focus();}).catch(e=>{$('#pkr').innerHTML='<p>Could not load the data ('+esc(e.message)+'). Check your connection and reopen.</p>';});}
@@ -952,7 +1014,7 @@ function importData(txt){
     save();renderAll();say(n?'Imported '+n+' character(s).':'Nothing to import.');}
   catch(e){say('That is not valid JSON.');}}
 $('#pk').addEventListener('input',e=>{if(e.target.id==='pkq'&&PK){PK.q=e.target.value;PK.show=40;pkRender();}});
-$('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;pkRender();});
+$('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;if(k==='ck')$('#pkc').innerHTML=pkControls();pkRender();});
 $('#pk').addEventListener('click',e=>{
   if(e.target===$('#pk')||e.target.closest('[data-pkclose]')){closePk();return;}
   if(e.target.closest('[data-pkmore]')){PK.show+=60;pkRender();return;}
@@ -961,6 +1023,7 @@ $('#pk').addEventListener('click',e=>{
   else if(PK.mode==='spell'){c.spells.push({id:it.id,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
   else if(PK.mode==='item'&&s.wear){if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str};else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||''};save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
+  else if(PK.mode==='creature'){if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
   else{c.bgId=it.id;c.bgName=it.n;c.bgSkill=it.sk.length===1?it.sk[0]:(it.sk.indexOf(c.bgSkill)>=0?c.bgSkill:'');c.bgLore=(it.lore[0]||'').replace(/ Lore$/,'');c.bgFeat=it.feat||'';c.bgA=it.b[0]&&it.b[0].length===1?it.b[0][0]:'';c.bgB='';save();closePk();renderAll();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)closePk();});
@@ -968,6 +1031,7 @@ document.addEventListener('click',e=>{
   if($('#pk').contains(e.target))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{history.replaceState(null,'','#'+tab);}catch(x){}renderAll();return;}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,c=cur(),i=parseInt(b.dataset.i,10),d=derive(c);
+  if(act==='pick-creature'){need('companion').then(()=>openPk('creature',{lvl:d.lvl},'creatures','Creatures and eidolons'));return;}
   if(act==='pick-bg'){openPk('bg',{},'rules','Choose a background');return;}
   if(act==='pick-feat'){const sp={ty:b.dataset.ty,level:Number(b.dataset.l),slot:b.dataset.k,anc:d.anc.id,cls:d.cls.id};openPk('feat',sp,'feats','Choose a '+b.dataset.ty+' feat (level '+b.dataset.l+')');return;}
   if(act==='pick-xfeat'){openPk('feat',{ty:'any',level:20,xi:i,anc:d.anc.id,cls:d.cls.id},'feats','Choose a feat');return;}

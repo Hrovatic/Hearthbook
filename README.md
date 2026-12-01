@@ -11,6 +11,7 @@ Hearthbook is a fan project. It is not affiliated with, endorsed by or sponsored
 - Defenses card: HP (with heritage override and HP feats such as Toughness), AC, Fortitude, Reflex, Will, Perception
 - Spells, equipment and shop, companions, familiars, eidolons and mounts with actions and conditions
 - Class selections: Commander tactics folio, Animist apparitions, Runesmith repertoire
+- Creature library (about 2,000 stat blocks) and Summoner eidolon types with level-based statistics, added to Companions in one click
 - PDF export
 - Mobile layout and installable PWA that works offline
 
