@@ -728,7 +728,7 @@ function itemRow(x,i){
     '<label class="f bk"><span>Bulk (each)</span>'+inp('items.'+i+'.b',x.b,{type:'number',n:1,min:0,step:'0.1',r:1})+'</label>'+
     '<label class="f lc"><span>Where</span>'+sel('items.'+i+'.loc',LOCS,loc)+'</label>'+
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
-    '<div class="toolbar">'+(eq?'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Raise shield')+'</button>':'')+'<button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove</button></div></div>'+
+    '<div class="toolbar">'+(eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):'')+'<button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove</button></div></div>'+
     '<div class="itm-n">'+inp('items.'+i+'.u',x.u||'',{ph:'Uses, charges, notes (e.g. 3/5 charges)'})+'</div>'+(x.d?descBlock(x.d,x.n):'')+'</div>';}
 
 function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
