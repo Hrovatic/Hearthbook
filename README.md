@@ -1,0 +1,41 @@
+# Hearthbook
+
+A personal Pathfinder 2e (Remaster) character builder that runs entirely in the browser. No account, no server: your characters live in your browser's local storage and can be exported as JSON or PDF.
+
+Hearthbook is a fan project. It is not affiliated with, endorsed by or sponsored by Paizo.
+
+## Features
+
+- Ancestry, heritage, background, class, ability boosts with hover explanations of where each bonus comes from, conditional bonuses
+- Skills, feats (with browser), proficiency ranks derived from class features
+- Defenses card: HP (with heritage override and HP feats such as Toughness), AC, Fortitude, Reflex, Will, Perception
+- Spells, equipment and shop, companions, familiars, eidolons and mounts with actions and conditions
+- Class selections: Commander tactics folio, Animist apparitions, Runesmith repertoire
+- PDF export
+- Mobile layout and installable PWA that works offline
+
+## Run it
+
+It is a static site, so any static server works:
+
+```
+python3 -m http.server 8765
+```
+
+then open http://localhost:8765. Opening `index.html` straight from disk will not work, because the data files are loaded with `fetch`. The service worker only registers on HTTPS or localhost.
+
+Hosting on Netlify, Vercel or GitHub Pages needs no build step: publish the repository root.
+
+## Layout
+
+- `index.html`: the whole app (HTML, CSS, JS)
+- `data/*.json`: rules, feats, spells, equipment and companion data
+- `sw.js`, `manifest.webmanifest`, `icons/`: PWA files. Bump the cache name in `sw.js` when you publish a new version.
+
+## Data and licensing
+
+The game data in `data/` is extracted from the [Foundry VTT Pathfinder 2e system](https://github.com/foundryvtt/pf2e), which carries Paizo's Pathfinder text under the [ORC License](https://paizo.com/orclicense). Rules text remains the property of Paizo Inc. Reference: [Archives of Nethys](https://2e.aonprd.com/).
+
+The application code is by the repository owner. No license has been chosen for it yet, so by default all rights are reserved; add a `LICENSE` file if you want others to reuse it.
+
+Pathfinder is a registered trademark of Paizo Inc.
