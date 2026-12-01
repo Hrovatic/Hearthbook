@@ -106,6 +106,7 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .sb{margin-top:6px;font-size:.92rem;display:grid;gap:3px}.sb .sbA{white-space:pre-line;margin-top:4px;padding-top:4px;border-top:1px dotted var(--line)}.sb span{margin-right:6px}
 .trs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tr{display:inline-block;max-width:100%}.tr summary{display:inline-block;cursor:pointer;background:var(--trait);color:var(--trait-ink);border:1px solid var(--gold);padding:1px 8px;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;list-style:none}.tr summary::-webkit-details-marker{display:none}.tr[open]{flex:1 1 100%}.tr .desc{background:var(--surface2);border:1px solid var(--line);padding:6px 10px;font-size:.88rem;margin-top:3px}.tr.plain{background:var(--surface2);color:var(--muted);border:1px solid var(--line);padding:1px 8px;font-size:.74rem;text-transform:uppercase}
 .tcond{display:grid;gap:4px;margin:6px 0}.trw{display:grid;gap:10px;margin-top:10px}
+.fxs{display:grid;gap:6px;max-height:420px;overflow:auto}.fxl{align-items:flex-start}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 .ph{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
 .ph>div{min-width:0}
@@ -326,6 +327,8 @@ function derive(c){
    const seen={};names.forEach(n=>{const k=String(n).toLowerCase().trim();const e=hm[k];if(e&&!seen[k]){seen[k]=1;const v=e[0]*lvl+e[1];if(v)P.push({l:n,v:v});}});
    const xb=parseInt(c.hpBonus,10)||0;if(xb)P.push({l:'Extra (manual)',v:xb});
    d.hpParts=P;d.hp=P.reduce((a,x)=>a+x.v,0);}
+  const FX=gatherFx(c,cls,lvl);d.fxRank=[];
+  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}};featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{if(['fortitude','reflex','will'].indexOf(e[0])>=0){const k={fortitude:'fort',reflex:'ref',will:'will'}[e[0]];if(d.R[k]&&e[1]>d.R[k].rank){d.R[k].rank=e[1];d.fxRank.push(n+': '+e[0]+' '+RK[e[1]]);}}});});}
   const ar=c.armor;const strMet=(ar.str===''||ar.str==null||mp.str>=Number(ar.str));
   d.strMet=strMet;d.chk=strMet?0:(Number(ar.chk)||0);
   let sp=Number(ar.spd)||0;if(strMet&&sp<0)sp=Math.min(0,sp+5);
@@ -359,10 +362,17 @@ function derive(c){
     if(nx>4)ok=false;else if((nx>=2&&l<3)||(nx>=3&&l<7)||(nx>=4&&l<15))ok=false;
     if(!ok)W.push({t:'skills',m:s+' cannot reach '+RK[Math.min(nx,4)]+' at level '+l+'.'});
     rk[s]=Math.min(4,nx);d.incInfo[l]={s,rank:rk[s],ok};});
+  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}};featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(n+': '+nm+' '+RK[e[1]]);}});});}
   d.skills=[];
   SK.forEach(([n,k])=>{let pen=(k==='str'||k==='dex')?d.chk:0;if(pen&&AT.indexOf('flexible')>=0&&(n==='Acrobatics'||n==='Athletics'))pen=0;if(n==='Stealth'&&AT.indexOf('noisy')>=0)pen=-Math.abs(d.chkFull);d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
   Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>d.skills.push({n:s,k:'int',r:rk[s],pen:0,mod:m.int+prof(rk[s])}));
   d.rk=rk;
+  {const on=c.fx||{};const list=FX.auto.concat(FX.cond.filter(e=>on[e.key]).map(e=>Object.assign({},e,{src:e.src+' (when: '+e.when+')'})));
+   const S=stackFx(list);d.fx=S;d.fxCond=FX.cond;d.fxAuto=FX.auto;
+   const T=k=>S[k]?S[k].total:0;
+   d.ac+=T('ac');d.acShield+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
+   d.speed=Math.max(0,d.speed+T('land-speed'));d.init=d.per+T('initiative');
+   d.skills.forEach(x=>{const k=x.n.toLowerCase();if(S[k]){x.mod+=S[k].total;x.fx=S[k].total;}});}
   // languages
   d.langFixed=anc.lang.slice();d.langN=Math.max(0,m1.int)+Math.max(0,mp.int-m1.int)+(anc.xlc||0);
   // feat slots straight from the class tables in the data
@@ -399,6 +409,26 @@ function trCond(path,on,list,extra){const L=trList(list).map(trSlug).map(trBase)
   Object.keys(TR_COND).forEach(k=>{if(L.indexOf(k)>=0&&(extra||[]).indexOf(k)>=0)out.push('<label class="ck"><input type="checkbox" data-p="'+path+'.on.'+k+'" data-r="1"'+((on||{})[k]?' checked':'')+'> '+esc(TR_COND[k][0])+' <small class="muted">('+esc(TR_COND[k][1])+')</small></label>');});
   if(L.indexOf('forceful')>=0)out.push('<label class="ck">Forceful <select data-p="'+path+'.on.forceful" data-t="n" data-r="1" style="width:auto"><option value="0">not active</option><option value="1"'+((on||{}).forceful==1?' selected':'')+'>2nd attack this turn</option><option value="2"'+((on||{}).forceful==2?' selected':'')+'>3rd or later attack</option></select> <small class="muted">(+ damage equal to the number of dice, doubled from the 3rd attack)</small></label>');
   return out.length?'<div class="tcond"><span class="tag">When it applies</span>'+out.join('')+'</div>':'';}
+
+/* ================= bonuses read from feats, class features and invested items ================= */
+function featNames(c,cls,lvl){const n=[];Object.keys(c.feats||{}).forEach(k=>{if(c.feats[k])n.push(c.feats[k]);});if(c.bgFeat)n.push(c.bgFeat);(c.extraFeats||[]).forEach(e=>{if(e&&e.n)n.push(e.n);});
+  (cls.ft||[]).forEach(f=>{if(f.l<=lvl)n.push(f.n);});return n;}
+const SKSEL={};['Acrobatics','Arcana','Athletics','Crafting','Deception','Diplomacy','Intimidation','Medicine','Nature','Occultism','Performance','Religion','Society','Stealth','Survival','Thievery'].forEach(x=>SKSEL[x.toLowerCase()]=x);
+function gatherFx(c,cls,lvl){const fm=(DATA.rules&&DATA.rules.fm)||null;if(!fm)return {auto:[],cond:[]};
+  const auto=[],cond=[],seen={};
+  featNames(c,cls,lvl).forEach(n=>{const k=String(n).toLowerCase().trim();if(seen[k])return;seen[k]=1;
+    (fm.feats[k]||[]).forEach(e=>auto.push({sel:e[0],v:e[1],t:e[2],src:n}));
+    (fm.cond[k]||[]).forEach((e,i)=>cond.push({sel:e[0],v:e[1],t:e[2],src:n,when:e[4],key:k.replace(/[^a-z0-9]+/g,'_')+'_'+i}));});
+  (c.items||[]).forEach(x=>{if((x.loc||'pack')==='left')return;const k=String(x.n||'').toLowerCase().trim();const e=fm.items[k];if(!e)return;
+    const needInv=(x.t||[]).indexOf('invested')>=0;if(needInv?!x.inv:x.loc!=='worn')return;e.forEach(y=>auto.push({sel:y[0],v:y[1],t:y[2],src:x.n+' (item)'}));});
+  return {auto,cond};}
+function stackFx(list){ // returns {sel:{total,parts}} following PF2e typing: best bonus and worst penalty of each type, untyped add up
+  const g={};list.forEach(e=>{const sels=e.sel==='saving-throw'?['fortitude','reflex','will']:[e.sel];sels.forEach(s=>{(g[s]=g[s]||[]).push(e);});});
+  const out={};Object.keys(g).forEach(s=>{const byT={};g[s].forEach(e=>{const t=e.t||'untyped';(byT[t]=byT[t]||[]).push(e);});let total=0;const parts=[];
+    Object.keys(byT).forEach(t=>{const L=byT[t];if(t==='untyped'){L.forEach(e=>{total+=e.v;parts.push({src:e.src,v:e.v,t,on:1});});return;}
+      const pos=L.filter(e=>e.v>0).sort((a,b)=>b.v-a.v),neg=L.filter(e=>e.v<0).sort((a,b)=>a.v-b.v);
+      pos.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});neg.forEach((e,i)=>{if(i===0){total+=e.v;}parts.push({src:e.src,v:e.v,t,on:i===0});});});
+    out[s]={total,parts};});return out;}
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
   const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
   let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];
@@ -495,13 +525,13 @@ function pSkills(c,d){
   const lores=(c.lores||[]).map((l,i)=>'<div class="rowx" style="grid-template-columns:1fr auto">'+fld('Lore name',inp('lores.'+i,l,{r:0}))+'<button class="btn sm danger" data-act="del-lore" data-i="'+i+'">Remove</button></div>').join('');
   const inc=d.incLevels.filter(l=>l<=d.lvl).map(l=>{const i=d.incInfo[l];return '<div class="row"><b>Level '+l+'</b>'+sel('inc.'+l,[['','Choose a skill…']].concat(names.map(s=>[s,s])),(c.inc||{})[l]||'')+
     '<span class="'+(i&&!i.ok?'muted':'')+'">'+(i?'→ '+RK[i.rank]+(i.ok?'':' (not allowed yet)'):'')+'</span></div>';}).join('');
-  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+'</td></tr>').join('');
+  const rows=d.skills.map(s=>'<tr><td>'+esc(s.n)+'</td><td>'+AS[s.k]+'</td><td>'+rkb(s.r)+' '+RK[s.r]+'</td><td class="n"><b>'+sg(s.mod)+'</b>'+(s.pen?' <small>('+s.pen+' armor)</small>':'')+(s.fx?' <small>('+sga(s.fx)+' bonus)</small>':'')+'</td></tr>').join('');
   return warns(d,'skills')+'<section class="card"><h2>Trained skills</h2><div class="note">'+cls.fixed.length+' from class ('+(cls.fixed.join(', ')||'none')+'), 1 from background'+(c.bgLore?' plus its Lore':'')+
     ', and <b>'+d.freeN+'</b> free picks: '+cls.sk+' from class plus your Intelligence modifier'+(d.m.int>d.m1.int?', plus '+(d.m.int-d.m1.int)+' for later Intelligence boosts':'')+'.</div>'+
     '<div class="grid">'+fr.join('')+cp.join('')+'</div>'+
     '<h3>Extra Lore skills you may pick</h3>'+lores+'<button class="btn sm" data-act="add-lore">Add a Lore</button></section>'+
     '<section class="card"><h2>Skill increases</h2>'+(inc||'<p class="muted">Skill increases start at level '+(cls.lv.ski[0]||3)+'.</p>')+
-    '<div class="note">Expert needs level 3, master level 7, legendary level 15. Item bonuses are not included.</div></section>'+
+    '<div class="note">Expert needs level 3, master level 7, legendary level 15. Bonuses from feats and invested items are included (see Defenses on the Hero tab).</div></section>'+
     '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th></tr>'+rows+'</table></div></section>';}
 
 function featRow(c,d,s){const id=(c.featIds||{})[s.k];const f=id&&DATA.feats?DATA.feats.feats.find(x=>x.id===id&&x.n===(c.feats||{})[s.k]):null;
@@ -549,8 +579,18 @@ function pDefenses(c,d){
   return '<section class="card"><h2>Defenses</h2><div class="stats">'+
     '<div class="stat"><b>'+d.hp+'</b><span>Hit points</span></div><div class="stat"><b>'+d.ac+'</b><span>Armor Class</span></div>'+
     cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div>'+
+    '<div class="toolbar" style="margin-top:8px"><span class="pill">Initiative '+sgn(d.init)+'</span><span class="muted"><small>Perception based</small></span></div>'+
     '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
-    '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details></section>';}
+    '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details>'+fxCard(c,d)+'</section>';}
+function fxCard(c,d){
+  const auto=[];Object.keys(d.fx||{}).forEach(k=>{});
+  const rows=(d.fxAuto||[]).map(e=>'<tr><td>'+esc(e.src)+'</td><td>'+esc(e.sel.replace('-',' '))+'</td><td>'+esc(e.t)+'</td><td class="n">'+sga(e.v)+'</td></tr>').join('');
+  const cond=(d.fxCond||[]);const on=c.fx||{};const nOn=cond.filter(e=>on[e.key]).length;
+  const crow=cond.map(e=>'<label class="ck fxl"><input type="checkbox" data-p="fx.'+e.key+'" data-r="1"'+(on[e.key]?' checked':'')+'> <b>'+sga(e.v)+'</b> '+esc(e.t)+' to '+esc(e.sel.replace('-',' '))+' <span class="muted">— '+esc(e.src)+', when: '+esc(e.when)+'</span></label>').join('');
+  const rk=(d.fxRank||[]);
+  return (rows?'<details><summary>Bonuses read from your feats and items ('+(d.fxAuto||[]).length+')</summary><div class="tw"><table><tr><th>Source</th><th>To</th><th>Type</th><th class="n">Bonus</th></tr>'+rows+'</table></div><p class="muted"><small>Bonuses of the same type do not stack: only the best bonus and the worst penalty of each type count. Item bonuses from items count only while they are invested (or worn, if they need no investing).</small></p></details>':'')+
+    (rk.length?'<details><summary>Proficiency raised by feats ('+rk.length+')</summary><ul>'+rk.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+
+    (cond.length?'<details><summary>Situational bonuses from your feats ('+nOn+' of '+cond.length+' switched on)</summary><p class="muted"><small>These apply only in certain situations. Tick the ones that apply right now; they are added to the numbers above and the skill list. The wording of the situation comes straight from the rules data and can be terse.</small></p><div class="fxs">'+crow+'</div></details>':'');}
 function pProf(c,d){
   const rs=(k)=>{const r=d.R[k];return '<select data-p="rankOv.'+k+'" data-t="n">'+'<option value=""'+(r.ov==null?' selected':'')+'>Auto: '+RK[r.auto]+'</option>'+RK.map((x,i)=>'<option value="'+i+'"'+(r.ov===i?' selected':'')+'>'+x+'</option>').join('')+'</select>';};
   const val={per:d.per,fort:d.fort,ref:d.ref,will:d.will,cdc:d.cdc-10,spell:d.spAtk};
