@@ -412,6 +412,7 @@ function derive(c){
      d.skills.forEach(x=>{const q=pen(x.k);if(q){x.mod+=q;x.cp=q;}});}
    d.drained=cv('drained');d.dyingV=cv('dying');d.woundedV=cv('wounded');d.doomedV=cv('doomed');
    if(d.drained){d.hp=Math.max(1,d.hp-d.drained*lvl);d.hpParts.push({l:'Drained '+d.drained+' x level '+lvl,v:-d.drained*lvl});}}
+  d.acBase=d.ac;d.raised=!!(c.shield&&c.shield.n&&c.shield.up);if(d.raised)d.ac=d.acShield;
   // languages
   d.langFixed=anc.lang.slice();d.langN=Math.max(0,m1.int)+Math.max(0,mp.int-m1.int)+(anc.xlc||0);
   // feat slots straight from the class tables in the data
@@ -940,7 +941,7 @@ function pPlan(c,d){
 
 function sheetText(c,d){
   const L=[];L.push(c.name+' - Level '+d.lvl+' '+d.anc.n+(c.heritage?' ('+c.heritage+')':'')+' '+d.cls.n+(c.deity?' - '+c.deity:''));
-  L.push('HP '+d.hp+' | AC '+d.ac+(d.acShield!==d.ac?' ('+d.acShield+' shield raised)':'')+' | Speed '+d.speed+' ft | Class DC '+d.cdc);
+  L.push('HP '+d.hp+' | AC '+d.acBase+(d.acShield!==d.acBase?' ('+d.acShield+' shield raised)':'')+' | Speed '+d.speed+' ft | Class DC '+d.cdc);
   L.push('Perception '+sga(d.per)+' | Fort '+sga(d.fort)+' | Ref '+sga(d.ref)+' | Will '+sga(d.will));
   L.push(A.map(a=>AS[a]+' '+sga(d.m[a])).join(' | '));
   L.push('Languages: '+d.langFixed.map(title).concat((c.langs||[]).filter(Boolean).map(title),c.langOther?[c.langOther]:[]).join(', '));
@@ -1107,7 +1108,8 @@ function equipItem(c,i){const x=c.items[i];if(!x)return;
 function renderStrip(c,d){
   const st=(l,v)=>'<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';
   $('#strip').innerHTML='<div class="ident"><strong>'+esc(c.name)+'</strong><span class="muted">Level '+d.lvl+' '+esc(d.anc.n)+' '+esc(d.cls.n)+'</span></div>'+
-    '<div class="stats">'+st('HP',(c.play&&c.play.hp!=null&&playHp(c,d)<d.hp)?playHp(c,d)+'<small>/'+d.hp+'</small>':d.hp)+st('AC',d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
+    '<div class="stats">'+st('HP',(c.play&&c.play.hp!=null&&playHp(c,d)<d.hp)?playHp(c,d)+'<small>/'+d.hp+'</small>':d.hp)+st('AC',d.raised?d.ac+'<small> raised</small>':d.ac)+st('Perception',sg(d.per))+st('Fortitude',sg(d.fort))+st('Reflex',sg(d.ref))+st('Will',sg(d.will))+st('Speed',d.speed)+st('Class DC',d.cdc)+'</div>'+
+    (c.shield&&c.shield.n?'<div class="toolbar" style="margin:6px 0"><button class="btn sm'+(d.raised?' primary':'')+'" data-act="shield-up" aria-pressed="'+d.raised+'">'+(d.raised?'Shield raised: AC '+d.ac+' (tap to lower)':'Raise shield (AC '+d.acShield+')')+'</button></div>':'')+
     '<div class="mods">'+A.map(a=>'<span class="tip" tabindex="0" data-tip="'+esc(abTip(d,a))+'">'+AS[a]+' '+sg(d.m[a])+(d.m[a]!==d.mp[a]?'*':'')+'</span>').join('')+'</div>';}
 function renderTabs(d){$('#tabs').innerHTML=TABS.map(t=>{const n=d.W.filter(w=>w.t===t[0]).length;return '<button class="tab" role="tab" aria-selected="'+(t[0]===tab)+'" data-tab="'+t[0]+'">'+t[1]+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');}
 function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x.id+'"'+(x.id===db.cur?' selected':'')+'>'+esc(x.name)+'</option>').join('');}
@@ -1144,7 +1146,7 @@ function buildPdf(jsPDF,c,d){
   fs(10.5);tx('Level '+d.lvl+' '+d.anc.n+(c.heritage?' ('+c.heritage+')':'')+' '+d.cls.n+(c.deity?'  -  '+c.deity:'')+(c.player?'  -  player: '+c.player:''),M,58);
   y=96;doc.setTextColor(...ink);
   // stat boxes
-  const st=[[d.hp,'HP'],[d.ac,'AC'+(c.shield.n&&d.acShield!==d.ac?' (shield '+d.acShield+')':'')],[sga(d.per),'PERCEPTION'],[sga(d.fort),'FORTITUDE'],[sga(d.ref),'REFLEX'],[sga(d.will),'WILL'],[d.speed+' ft','SPEED'],[d.cdc,'CLASS DC']];
+  const st=[[d.hp,'HP'],[d.acBase,'AC'+(c.shield.n&&d.acShield!==d.acBase?' (shield '+d.acShield+')':'')],[sga(d.per),'PERCEPTION'],[sga(d.fort),'FORTITUDE'],[sga(d.ref),'REFLEX'],[sga(d.will),'WILL'],[d.speed+' ft','SPEED'],[d.cdc,'CLASS DC']];
   const bw=(CW-3*8)/4;st.forEach((b,i)=>{box(M+(i%4)*(bw+8),y+Math.floor(i/4)*54,bw,46,String(b[0]),b[1]);});y+=2*54+6;
   if(c.cast&&d.spAtk!=null){para('Spell attack '+sga(d.spAtk)+'   Spell DC '+d.spDc,{b:1});}
   // abilities
@@ -1268,6 +1270,7 @@ document.addEventListener('click',e=>{
   if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Property runes for '+(b.dataset.k==='weapon'?'a weapon':'armor'));return;}
   if(act==='levelup'){openLevelUp();return;}
   if(act==='undo'){histGo(-1);return;}
+  if(act==='shield-up'){if(c.shield&&c.shield.n)c.shield.up=!c.shield.up;}
   if(act==='redo'){histGo(1);return;}
   if(act==='bk-one'){downloadBackup(false);return;}
   if(act==='bk-all'){downloadBackup(true);renderAll();return;}
@@ -1317,8 +1320,8 @@ document.addEventListener('click',e=>{
   else if(act==='play-slot'){const P=c.play,r=b.dataset.r,tot=Number((c.sp.slots||{})[r])||0,used=Math.min(tot,Number(P.used[r])||0),av=tot-used,n=Number(b.dataset.n);P.used[r]=Math.max(0,Math.min(tot,n<=av?used+1:used-1));}
   else if(act==='play-uadd'){c.play.uses=(c.play.uses||[]).concat([{n:'',cur:1,max:1,per:'day'}]);}
   else if(act==='play-udel'){c.play.uses.splice(i,1);}
-  else if(act==='play-rest'){const h=playRest(c,d);toast('Rested: healed '+h+' HP (halve it by hand if you rested badly).');}
-  else if(act==='play-enc'){(c.play.uses||[]).forEach(u=>{if(u.per==='enc')u.cur=u.max;});(c.pets||[]).forEach(q=>{q.turn={a:3,r:1};});toast('New encounter: encounter abilities and turn trackers refreshed.');}
+  else if(act==='play-rest'){c.shield.up=false;const h=playRest(c,d);toast('Rested: healed '+h+' HP (halve it by hand if you rested badly).');}
+  else if(act==='play-enc'){c.shield.up=false;(c.play.uses||[]).forEach(u=>{if(u.per==='enc')u.cur=u.max;});(c.pets||[]).forEach(q=>{q.turn={a:3,r:1};});toast('New encounter: encounter abilities and turn trackers refreshed.');}
   else if(act==='del-weapon'){c.weapons.splice(i,1);}
   else if(act==='add-item'){c.items=(c.items||[]).concat([{n:'',q:1,b:0}]);}
   else if(act==='del-item'){c.items.splice(i,1);}
