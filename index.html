@@ -1,6 +1,11 @@
 <meta charset="utf-8">
 <title>Hearthbook</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8a1c24">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hearthbook"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -155,6 +160,19 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .act-h .nm{flex:1 1 200px;min-width:0}
 .cost{font:700 .85rem var(--display);color:var(--accent);min-width:48px;letter-spacing:.04em}
 @media (max-width:560px){.row,.slot{grid-template-columns:1fr}.brand small{display:none}.strip{position:static}.stat span{font-size:.64rem;letter-spacing:.03em}}
+@media (max-width:700px){
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .strip{position:sticky;top:env(safe-area-inset-top,0px);padding:4px 0 6px}
+  .strip .ident{display:none}
+  .strip .stats{display:flex;overflow-x:auto;gap:5px;scrollbar-width:none}.strip .stats::-webkit-scrollbar{display:none}
+  .strip .mods>span{flex:0 0 auto}.strip .stat{flex:0 0 auto;min-width:64px;padding:4px 7px}.strip .stat b{font-size:1.05rem}
+  .strip .mods{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;white-space:nowrap;scrollbar-width:none;margin-top:4px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;background:var(--bg);border-top:2px solid var(--gold);border-bottom:0;padding:0 0 env(safe-area-inset-bottom,0px);flex-wrap:nowrap;align-items:stretch}
+  .tab{flex:0 0 auto;min-height:48px;padding:0 14px}
+  button,select,input,textarea{font-size:16px}
+  .btn{min-height:40px}
+}
+@media (display-mode:standalone){html{-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:contain}}
 @media (prefers-reduced-motion:no-preference){.tab{transition:color .15s,border-color .15s}}
 </style>
 
@@ -1034,6 +1052,7 @@ function boot(){
   $('#foot').innerHTML='Hearthbook is an unofficial fan tool. It is not published, endorsed, or specifically approved by Paizo. Rules content is © Paizo Inc. and is used under the <a href="https://paizo.com/orclicense" target="_blank" rel="noopener">ORC License</a> and Paizo\'s Community Use Policy; this tool is free to use and must stay free. Data prepared from the Foundry VTT Pathfinder 2e system (<a href="https://github.com/foundryvtt/pf2e" target="_blank" rel="noopener">foundryvtt/pf2e</a>). Full text links go to the <a href="https://2e.aonprd.com" target="_blank" rel="noopener">Archives of Nethys</a>. Pathfinder is a trademark of Paizo Inc. Characters are stored only in this browser.';
   renderAll();}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
 window.__hb={derive,cur,db:()=>db,DATA,IDX};
 })();
 </script>
