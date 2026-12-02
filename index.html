@@ -150,7 +150,8 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .itm-h{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .itm-h .nm{flex:1 1 220px;min-width:0;display:grid;gap:2px}
 .itm-h .qty{display:flex;gap:4px;align-items:center}
-.itm-h .bk{width:92px} .itm-h .lc{width:170px}
+.abrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.abx{display:grid;gap:2px;text-align:center}.abx span{font-weight:700;font-size:.8rem;color:var(--muted)}.abx input{width:100%!important;text-align:center}@media(max-width:480px){.abrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.itm-h .qn{min-width:26px;text-align:center;font-weight:700}.itm-h .nm b{font-size:1.02rem}.itm-h .nm small{display:block;color:var(--muted)}.itm-h .nm .note-u{font-style:italic}.itm-d{margin-top:4px}.itm-d>summary{font-size:.85rem;cursor:pointer;color:var(--muted)}.itm .pill.ok{background:#1f6f43;color:#fff}
 .itm-n{margin-top:6px}
 .lg-row{padding:4px 0;border-bottom:1px dashed var(--line)} .lg-row:last-child{border:0}
 .nat{font-weight:700;color:var(--ok)} .nat.bad{color:var(--bad)}
@@ -377,7 +378,7 @@ function derive(c){
   const x=XTRA[cls.id]||{},picks=(cls.id==='custom')?0:(x.picks||0);d.picks=picks;d.pn=x.pn||'';
   const tr={};const add=(s,src)=>{if(!s)return;(tr[s]=tr[s]||[]).push(src);};
   d.freeN=Math.max(0,cls.sk+m1.int)+Math.max(0,mp.int-m1.int);
-  cls.fixed.forEach(s=>add(s,'class'));add(c.bgSkill,'background');if(c.bgLore)add('Lore: '+c.bgLore,'background');
+  cls.fixed.forEach(s=>add(s,'class'));(cls.sks||[]).filter(x=>x.r===1&&x.l<=lvl).forEach(x=>add(x.s,'class'));add(c.bgSkill,'background');if(c.bgLore)add('Lore: '+c.bgLore,'background');
   (c.freeSkills||[]).slice(0,d.freeN).forEach(s=>add(s,'free pick'));
   (c.classPicks||[]).slice(0,picks).forEach(s=>add(s,'class pick'));
   if(!c.bgSkill)W.push({t:'skills',m:'Choose the skill your background trains.'});
@@ -386,22 +387,23 @@ function derive(c){
   if((c.classPicks||[]).slice(0,picks).filter(Boolean).length<picks)W.push({t:'skills',m:'Choose '+d.pn+'.'});
   Object.keys(tr).forEach(s=>{if(tr[s].length>1)W.push({t:'skills',m:s+' is trained from '+tr[s].join(' and ')+'. Pick a different skill for one of them.'});});
   const rk={};Object.keys(tr).forEach(s=>{rk[s]=1;});
+  d.sksInfo=[];(cls.sks||[]).filter(x=>x.l<=lvl&&x.r>1).forEach(x=>{if(x.r>(rk[x.s]||0)){rk[x.s]=x.r;}});(cls.sks||[]).filter(x=>x.l<=lvl).forEach(x=>{d.sksInfo.push(x);});
   d.incLevels=cls.lv.ski.slice();d.incInfo={};
   d.incLevels.filter(l=>l<=lvl).forEach(l=>{const s=(c.inc||{})[l];if(!s){W.push({t:'skills',m:'Skill increase at level '+l+' is not chosen.'});return;}
     const nx=(rk[s]||0)+1;let ok=true;
     if(nx>4)ok=false;else if((nx>=2&&l<3)||(nx>=3&&l<7)||(nx>=4&&l<15))ok=false;
     if(!ok)W.push({t:'skills',m:s+' cannot reach '+RK[Math.min(nx,4)]+' at level '+l+'.'});
     rk[s]=Math.min(4,nx);d.incInfo[l]={s,rank:rk[s],ok};});
-  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}};featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(n+': '+nm+' '+RK[e[1]]);}});});}
+  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}},NS=fm.ns||{},an=IDX.anc&&IDX.anc[c.ancId];[[NS.her&&NS.her[c.heritage],c.heritage],[NS.anc&&an&&NS.anc[an.n],an&&an.n],[NS.bg&&NS.bg[c.bgName],c.bgName]].forEach(x=>{if(x[0])x[0].r.forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(x[1]+': '+nm+' '+RK[e[1]]);}});});featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(n+': '+nm+' '+RK[e[1]]);}});});}
   d.skills=[];
   SK.forEach(([n,k])=>{let pen=(k==='str'||k==='dex')?d.chk:0;if(pen&&AT.indexOf('flexible')>=0&&(n==='Acrobatics'||n==='Athletics'))pen=0;if(n==='Stealth'&&AT.indexOf('noisy')>=0)pen=-Math.abs(d.chkFull);d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
-  Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>d.skills.push({n:s,k:'int',r:rk[s],pen:0,mod:m.int+prof(rk[s])}));
+  Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>{const sk=(cls.sks||[]).find(y=>y.s===s),kk=sk?sk.k:'int';d.skills.push({n:s,k:kk,r:rk[s],pen:0,mod:m[kk]+prof(rk[s])});});
   d.rk=rk;
   {const on=c.fx||{};const list=FX.auto.concat(FX.cond.filter(e=>on[e.key]).map(e=>Object.assign({},e,{src:e.src+' (when: '+e.when+')'})));
    const S=stackFx(list);d.fx=S;d.fxCond=FX.cond;d.fxAuto=FX.auto;
    const T=k=>S[k]?S[k].total:0;
    {const sb=Number(c.shield&&c.shield.bonus)||0,S2=stackFx(list.concat([{sel:'ac',v:sb,t:'circumstance',src:'Raised shield'}]));d.acShield=d.acShield-sb+(S2.ac?S2.ac.total:sb);}
-   d.ac+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
+   d.atkFx=T('attack');d.dmgFx=T('damage');d.ac+=T('ac');d.fort+=T('fortitude');d.ref+=T('reflex');d.will+=T('will');d.per+=T('perception');
    d.speed=Math.max(0,d.speed+T('land-speed'));d.init=d.per+T('initiative');
    d.skills.forEach(x=>{const k=x.n.toLowerCase();if(S[k]){x.mod+=S[k].total;x.fx=S[k].total;}});}
   // conditions of the character: status penalties (only the worst status penalty applies to any one roll)
@@ -462,7 +464,10 @@ function gatherFx(c,cls,lvl){const fm=(DATA.rules&&DATA.rules.fm)||null;if(!fm)r
   const auto=[],cond=[],seen={};
   featNames(c,cls,lvl).forEach(n=>{const k=String(n).toLowerCase().trim();if(seen[k])return;seen[k]=1;
     (fm.feats[k]||[]).forEach(e=>auto.push({sel:e[0],v:e[1],t:e[2],src:n}));
-    (fm.cond[k]||[]).forEach((e,i)=>cond.push({sel:e[0],v:e[1],t:e[2],src:n,when:e[4],key:k.replace(/[^a-z0-9]+/g,'_')+'_'+i}));});
+    (fm.cond[k]||[]).forEach((e,i)=>{if(/parent tag|feat /.test(e[4]))return;cond.push({sel:e[0],v:e[1],t:e[2],src:n,when:e[4],key:k.replace(/[^a-z0-9]+/g,'_')+'_'+i});});});
+  const NS=fm.ns||{},anc=(typeof IDX!=='undefined'&&IDX.anc&&IDX.anc[c.ancId])||null;
+  [['Heritage',NS.her&&NS.her[c.heritage],c.heritage],['Ancestry',NS.anc&&anc&&NS.anc[anc.n],anc&&anc.n],['Background',NS.bg&&NS.bg[c.bgName],c.bgName]].forEach(x=>{const e=x[1];if(!e)return;const src=x[2]+' ('+x[0].toLowerCase()+')';
+    e.a.forEach(y=>auto.push({sel:y[0],v:y[1],t:y[2],src}));e.c.forEach((y,i)=>{if(/parent tag|feat /.test(y[4]))return;cond.push({sel:y[0],v:y[1],t:y[2],src,when:y[4],key:('ns_'+x[0]+'_'+x[2]).toLowerCase().replace(/[^a-z0-9]+/g,'_')+'_'+i});});});
   (c.items||[]).forEach(x=>{if((x.loc||'pack')==='left')return;const k=String(x.n||'').toLowerCase().trim();const e=fm.items[k];if(!e)return;
     const needInv=(x.t||[]).indexOf('invested')>=0;if(needInv?!x.inv:x.loc!=='worn')return;e.forEach(y=>auto.push({sel:y[0],v:y[1],t:y[2],src:x.n+' (item)'}));});
   const ar=c.armor||{};const RN=(DATA.rules&&DATA.rules.runes)||{armor:[],weapon:[]};
@@ -478,7 +483,7 @@ function stackFx(list){ // returns {sel:{total,parts}} following PF2e typing: be
     out[s]={total,parts};});return out;}
 
 /* ================= feat prerequisites ================= */
-let FIDX=null;
+let FIDX=null,CFN=null;
 function featIdx(){if(!DATA.feats)return null;if(!FIDX||FIDX.n!==DATA.feats.feats.length){FIDX={n:DATA.feats.feats.length,m:{}};DATA.feats.feats.forEach(f=>{const k=f.n.toLowerCase();if(!FIDX.m[k]||f.lg===0)FIDX.m[k]=f;});}return FIDX.m;}
 const RANKN={untrained:0,trained:1,expert:2,master:3,legendary:4};
 function prereqEval(d,names,txt){ // returns 'ok','bad' or '?'
@@ -489,6 +494,22 @@ function prereqEval(d,names,txt){ // returns 'ok','bad' or '?'
         if(k)return d.R[k]?d.R[k].rank:null;const sk=Object.keys(d.rk||{}).concat(SK.map(a=>a[0]));const key=SK.map(a=>a[0]).find(a=>a.toLowerCase()===nn.toLowerCase());if(key)return (d.rk||{})[key]||0;
         if(/ lore$/i.test(nn)){const lk=Object.keys(d.rk||{}).find(a=>a.toLowerCase()==='lore: '+nn.toLowerCase().replace(/ lore$/,''));return lk?d.rk[lk]:0;}return null;};
       const vals=parts.map(get);if(vals.some(v=>v==null))return '?';const isOr=/\bor\b/i.test(m[2]);return (isOr?vals.some(v=>v>=need):vals.every(v=>v>=need))?'ok':'bad';}
+    {const c=cur(),lx=x.toLowerCase().replace(/\.$/,'').trim();
+      let m2=/^(strength|dexterity|constitution|intelligence|wisdom|charisma)\s*\+?(-?\d+)$/.exec(lx);
+      if(m2){const k=m2[1].slice(0,3);const v=Number(m2[2]);return (d.m[k]>=(v>=8?Math.floor((v-10)/2):v))?'ok':'bad';}
+      m2=/^trained in (simple|martial|advanced) (weapons|firearms)$/.exec(lx);
+      if(m2&&m2[2]==='weapons'){return (d.R['w.'+m2[1]].rank>=1)?'ok':'bad';}
+      m2=/^(trained|expert|master|legendary) in (light|medium|heavy) armor$/.exec(lx);
+      if(m2)return (d.R['a.'+m2[2]].rank>=RANKN[m2[1]])?'ok':'bad';
+      m2=/^(.+?) heritage$/.exec(lx);if(m2)return String(c.heritage||'').toLowerCase()===m2[1].trim()?'ok':'bad';
+      if(/^you follow a deity$|^a deity$/.test(lx))return c.deity?'ok':'bad';
+      if(/^low-light vision$/.test(lx)){const an=d.anc&&d.anc.n||'';return /elf|half-elf|gnome|halfling|kobold|goblin|orc|catfolk|leshy|dwarf/i.test(an)&&false?'ok':'?';}
+      if(/^focus pool$/.test(lx)){const fp=(d.cls.ft||[]).some(f=>f.l<=d.lvl&&/focus/i.test(f.n));return fp?'ok':'?';}
+      const al=lx.split(/\s+or\s+/).map(a=>a.trim().replace(/^and /,''));
+      const have2=have.concat([c.heritage,d.anc&&d.anc.n,c.bgName].filter(Boolean).map(z=>String(z).toLowerCase()));
+      if(al.some(a=>have2.indexOf(a)>=0))return 'ok';
+      if(!CFN){CFN={};((DATA.rules&&DATA.rules.classes)||[]).forEach(k=>(k.ft||[]).forEach(f=>CFN[f.n.toLowerCase()]=1));}
+      if(al.every(a=>CFN[a]))return 'bad';}
     const alts=x.split(/\s+or\s+/i);const known=alts.map(a=>F[a.trim().toLowerCase()]?a.trim().toLowerCase():null);
     if(known.every(Boolean))return known.some(a=>have.indexOf(a)>=0)?'ok':'bad';
     return '?';};
@@ -499,12 +520,14 @@ const prMark=r=>r==='ok'?'<span class="pr-ok" title="Met">✓</span>':r==='bad'?
 function weaponCalc(c,d,w){const ab=w.abil||'str',r=d.R['w.'+(w.cat||'simple')]?d.R['w.'+(w.cat||'simple')].rank:0;
   const T=trList(w.tr).map(trSlug).map(trBase),on=w.on||{};
   let atk=d.m[ab]+d.prof(r)+(Number(w.rune)||0);const nt=[];if(d.cpen&&d.condAny&&d.cpen(ab)){atk+=d.cpen(ab);nt.push('condition '+d.cpen(ab));}
+  if(d.atkFx){atk+=d.atkFx;nt.push('bonus to attacks '+sga(d.atkFx));}
   if(on.sweep){atk+=1;nt.push('sweep +1');}if(on.backswing){atk+=1;nt.push('backswing +1');}
   if(T.indexOf('kickback')>=0&&d.m.str<2){atk-=2;nt.push('kickback -2 (Str below +2)');}
   let dmg=w.dmg||'';const mm=/^(\d+)d(\d+)\s*(.*)$/.exec(dmg);let out=dmg;
   if(mm){const dice=Number(mm[1])+(Number(w.strike)||0);const ranged=!!w.rng||/ranged|volley/.test(w.tr||'')||T.indexOf('propulsive')>=0;const melee=!ranged;const thrown=T.indexOf('thrown')>=0;
     let bonus=(melee||thrown)?d.m.str:0;if(T.indexOf('propulsive')>=0)bonus+=d.m.str>0?Math.floor(d.m.str/2):d.m.str;
     if(d.ws&&r>=2)bonus+=({2:2,3:3,4:4}[r])*(d.ws===2?2:1);
+    if(d.dmgFx){bonus+=d.dmgFx;nt.push('bonus to damage '+sga(d.dmgFx));}
     if(T.indexOf('kickback')>=0)bonus+=1;if(on.forceful){bonus+=dice*(Number(on.forceful)===2?2:1);nt.push('forceful +'+dice*(Number(on.forceful)===2?2:1)+' damage');}if(on.twin){bonus+=dice;nt.push('twin +'+dice+' damage');}if(on.backstabber){bonus+=1;nt.push('backstabber +1 precision');}if(T.indexOf('kickback')>=0)nt.push('kickback +1 damage');
     out=dice+'d'+mm[2]+(bonus?sga(bonus):'')+' '+mm[3];}
   const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[]}).weapon;(w.pr||[]).forEach(n=>{const r=RN.find(x=>x.n===n);if(r&&r.x){out+=' plus '+r.x;nt.push(n+' '+r.x);}});
@@ -650,15 +673,16 @@ function pDefenses(c,d){
     '<details><summary>Where each number comes from</summary><div class="stats" style="margin-top:8px">'+cell('Fortitude',d.fort,'fort','con')+cell('Reflex',d.ref,'ref','dex')+cell('Will',d.will,'will','wis')+cell('Perception',d.per,'per','wis')+'</div></details>'+
     '<details><summary>How hit points are worked out</summary><div class="tw"><table>'+hp+'<tr><td><b>Total</b></td><td class="n"><b>'+d.hp+'</b></td></tr></table></div>'+
     '<p class="muted">Feats that add HP per level (Toughness and 10 others) are counted automatically. Items, archetype feats with conditions and anything else go in "Extra hit points" on the Proficiencies tab.</p></details>'+fxCard(c,d)+'</section>';}
+function whenTxt(w){return String(w||'').replace(/item trait (\w+)/g,'against effects with the $1 trait').replace(/origin trait (\w+)/g,'from a $1 source').replace(/action ([\w-]+)/g,'when you $1').replace(/target condition (\w+)/g,'target is $1').replace(/self condition (\w+)/g,'you are $1').replace(/terrain (\w+)/g,'in $1 terrain').replace(/lte \['([^']*)', (\d+)\]/g,'$1 within $2 ft').replace(/\s+/g,' ');}
 function fxCard(c,d){
   const auto=[];Object.keys(d.fx||{}).forEach(k=>{});
   const rows=(d.fxAuto||[]).map(e=>'<tr><td>'+esc(e.src)+'</td><td>'+esc(e.sel.replace('-',' '))+'</td><td>'+esc(e.t)+'</td><td class="n">'+sga(e.v)+'</td></tr>').join('');
   const cond=(d.fxCond||[]);const on=c.fx||{};const nOn=cond.filter(e=>on[e.key]).length;
-  const crow=cond.map(e=>'<label class="ck fxl"><input type="checkbox" data-p="fx.'+e.key+'" data-r="1"'+(on[e.key]?' checked':'')+'> <b>'+sga(e.v)+'</b> '+esc(e.t)+' to '+esc(e.sel.replace('-',' '))+' <span class="muted">— '+esc(e.src)+', when: '+esc(e.when)+'</span></label>').join('');
+  const crow=cond.map(e=>'<label class="ck fxl"><input type="checkbox" data-p="fx.'+e.key+'" data-r="1"'+(on[e.key]?' checked':'')+'> <b>'+sga(e.v)+'</b> '+esc(e.t)+' to '+esc(e.sel.replace('-',' '))+' <span class="muted">— '+esc(e.src)+', '+esc(whenTxt(e.when))+'</span></label>').join('');
   const rk=(d.fxRank||[]);
-  return (rows?'<details><summary>Bonuses read from your feats and items ('+(d.fxAuto||[]).length+')</summary><div class="tw"><table><tr><th>Source</th><th>To</th><th>Type</th><th class="n">Bonus</th></tr>'+rows+'</table></div><p class="muted"><small>Bonuses of the same type do not stack: only the best bonus and the worst penalty of each type count. Item bonuses from items count only while they are invested (or worn, if they need no investing).</small></p></details>':'')+
+  return (rows?'<details><summary>Bonuses read from your feats, items, class, ancestry and background ('+(d.fxAuto||[]).length+')</summary><div class="tw"><table><tr><th>Source</th><th>To</th><th>Type</th><th class="n">Bonus</th></tr>'+rows+'</table></div><p class="muted"><small>Bonuses of the same type do not stack: only the best bonus and the worst penalty of each type count. Item bonuses from items count only while they are invested (or worn, if they need no investing).</small></p></details>':'')+
     (rk.length?'<details><summary>Proficiency raised by feats ('+rk.length+')</summary><ul>'+rk.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+
-    (cond.length?'<details><summary>Situational bonuses from your feats ('+nOn+' of '+cond.length+' switched on)</summary><p class="muted"><small>These apply only in certain situations. Tick the ones that apply right now; they are added to the numbers above and the skill list. The wording of the situation comes straight from the rules data and can be terse.</small></p><div class="fxs">'+crow+'</div></details>':'');}
+    (cond.length?'<details><summary>Situational bonuses ('+nOn+' of '+cond.length+' switched on)</summary><p class="muted"><small>These apply only in certain situations. Tick the ones that apply right now; they are added to the numbers above and the skill list. The wording of the situation comes straight from the rules data and can be terse.</small></p><div class="fxs">'+crow+'</div></details>':'');}
 function pProf(c,d){
   const rs=(k)=>{const r=d.R[k];return '<select data-p="rankOv.'+k+'" data-t="n">'+'<option value=""'+(r.ov==null?' selected':'')+'>Auto: '+RK[r.auto]+'</option>'+RK.map((x,i)=>'<option value="'+i+'"'+(r.ov===i?' selected':'')+'>'+x+'</option>').join('')+'</select>';};
   const val={per:d.per,fort:d.fort,ref:d.ref,will:d.will,cdc:d.cdc-10,spell:d.spAtk};
@@ -712,8 +736,10 @@ const costText=a=>{const k=costKey(a);return k==='1'?'1 action':k==='2'?'2 actio
 const costGlyph=a=>{const k=costKey(a);return k==='1'?'◆':k==='2'?'◆◆':k==='3'?'◆◆◆':k==='r'?'Reaction':k==='f'?'Free':'Passive';};
 function normPet(p){
   const num=v=>{const n=parseInt(v,10);return isNaN(n)?'':n;};
-  const d={n:'',k:'Animal companion',lvl:'',sz:'',hpMax:num(p.hp),hp:num(p.hp),tmp:0,ac:'',fort:'',ref:'',will:'',per:'',spd:'',sn:'',strikes:[],acts:[],conds:[],turn:{a:3,r:1},nt:''};
+  const d={n:'',k:'Animal companion',lvl:'',sz:'',hpMax:num(p.hp),hp:num(p.hp),tmp:0,ac:'',fort:'',ref:'',will:'',per:'',spd:'',sn:'',strikes:[],acts:[],conds:[],turn:{a:3,r:1},nt:'',ab:{}};
   for(const k in d){if(p[k]==null)p[k]=d[k];}
+  if(!p.ab||typeof p.ab!=='object')p.ab={};
+  if(!Object.keys(p.ab).length&&p.nt){const m=/Attributes: ([^\n.]*?(?:Cha [+−-]\d+))/.exec(p.nt);if(m)m[1].split(',').forEach(x=>{const y=/(Str|Dex|Con|Int|Wis|Cha) ([+−-])(\d+)/.exec(x.trim());if(y)p.ab[y[1].toLowerCase()]=(y[2]==='+'?1:-1)*Number(y[3]);});}
   p.hpMax=num(p.hpMax);p.hp=num(p.hp);if(p.hp===''&&p.hpMax!=='')p.hp=p.hpMax;return p;}
 
 /* ================= gear ================= */
@@ -722,24 +748,26 @@ const COINM={pp:1000,gp:100,sp:10,cp:1};
 const setCoins=(c,cp,pp)=>{cp=Math.max(0,Math.round(cp));const p=pp?Math.floor(cp/1000):0;cp-=p*1000;c.coin={pp:p,gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10};};
 function itemRow(x,i){
   const loc=x.loc||'pack',eq=x.k==='weapon'||x.k==='armor'||x.k==='shield',canInv=!x.t||x.t.indexOf('invested')>=0||x.inv;
-  const meta=(x.pr!=null?money(x.pr/(x.per||1))+' each':'')+(x.l?' · Level '+x.l:'')+(x.k?' · '+title(x.k):'')+(x.r&&x.r!=='common'?' · '+title(x.r):'');
-  return '<div class="itm"><div class="itm-h"><div class="nm">'+inp('items.'+i+'.n',x.n,{ph:'Item'})+(meta?'<small>'+esc(meta)+'</small>':'')+'</div>'+
-    '<div class="qty"><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="-1" aria-label="One less">−</button>'+inp('items.'+i+'.q',x.q,{type:'number',n:1,min:0,r:1,w:'64px'})+'<button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="1" aria-label="One more">+</button></div>'+
-    '<label class="f bk"><span>Bulk (each)</span>'+inp('items.'+i+'.b',x.b,{type:'number',n:1,min:0,step:'0.1',r:1})+'</label>'+
-    '<label class="f lc"><span>Where</span>'+sel('items.'+i+'.loc',LOCS,loc)+'</label>'+
+  const q=Number(x.q)||0,bk=parseFloat(x.b)||0;
+  const meta=[x.l?'Level '+x.l:'',x.k?title(x.k):'',x.pr!=null?money(x.pr/(x.per||1))+' each':'',(x.b!==''&&x.b!=null)?(bk===0?'negligible':bk<1?'Light (L)':bk+' Bulk'):'' ,x.r&&x.r!=='common'?title(x.r):''].filter(Boolean).join(' · ');
+  const act=eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):'';
+  return '<div class="itm"><div class="itm-h"><div class="nm"><b>'+esc(x.n||'Unnamed item')+'</b>'+(q!==1?' <span class="pill">×'+q+'</span>':'')+(x.inv?' <span class="pill ok">Invested</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+(x.u?'<small class="note-u">'+esc(x.u)+'</small>':'')+'</div>'+
+    '<div class="qty"><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="-1" aria-label="One less">−</button><span class="qn">'+q+'</span><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="1" aria-label="One more">+</button></div>'+
+    (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
+    '<details class="itm-d"><summary>Details and edit</summary><div class="rowx">'+fld('Name',inp('items.'+i+'.n',x.n,{ph:'Item'}))+fld('Quantity',inp('items.'+i+'.q',x.q,{type:'number',n:1,min:0,r:1}))+fld('Bulk (each)',inp('items.'+i+'.b',x.b,{type:'number',n:1,min:0,step:'0.1',r:1}))+fld('Where',sel('items.'+i+'.loc',LOCS,loc))+'</div>'+
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
-    '<div class="toolbar">'+(eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):'')+'<button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove</button></div></div>'+
-    '<div class="itm-n">'+inp('items.'+i+'.u',x.u||'',{ph:'Uses, charges, notes (e.g. 3/5 charges)'})+'</div>'+(x.d?descBlock(x.d,x.n):'')+'</div>';}
+    '<div class="itm-n">'+fld('Uses, charges, notes',inp('items.'+i+'.u',x.u||'',{ph:'e.g. 3/5 charges'}))+'</div>'+(x.d?descBlock(x.d,x.n):'')+
+    '<div class="toolbar" style="margin-top:8px"><button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove item</button></div></details></div>';}
 
 function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
   const it=(c.items||[]).find(x=>x.k===kind&&x.n===nm);
   if(it){it.loc='pack';return;}
   const eq=(DATA.equipment&&DATA.equipment.items||[]).find(x=>x.k===kind&&x.n===nm);
   const rec=eq?{n:eq.n,id:eq.id,q:1,b:eq.b,k:eq.k,pr:eq.pr,per:eq.per,l:eq.l,r:eq.r,d:eq.d,t:eq.t,loc:'pack',inv:false,u:''}:{n:nm,q:1,b:'',k:kind,loc:'pack',inv:false,u:'',t:trList(cur.t)};
-  if(kind==='armor'){rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;}
+  if(kind==='armor'){rec.ru={p:Number(cur.pot)||0,r:Number(cur.res)||0,pr:(cur.prn||[]).slice()};rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;}
   (c.items=c.items||[]).push(rec);}
 function wearFromList(c,it){stashWorn(c,it.k);
-  if(it.k==='armor')c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:0,dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str,t:(it.t||[]).join(', '),on:{}};
+  if(it.k==='armor'){const ru=it.ru||{};c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:ru.p||0,res:ru.r||0,prn:(ru.pr||[]).slice(),dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str,t:(it.t||[]).join(', '),on:{}};}
   else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||'',t:(it.t||[]).join(', ')};
   const have=(c.items||[]).find(x=>x.k===it.k&&x.n===it.n);if(have)have.loc=it.k==='armor'?'worn':'held';
   else{addItem(c,it,false,1,true);const n=c.items[c.items.length-1];if(n)n.loc=it.k==='armor'?'worn':'held';}}
@@ -747,8 +775,13 @@ function wearFromList(c,it){stashWorn(c,it.k);
 function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
   const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
   return '<div class="runes-row"><span class="tag">Property runes</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
+function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ruDone)return;c.ruDone=true;const done=[];
+  (c.weapons||[]).forEach(w=>{if(Number(w.rune)||Number(w.strike)||(w.pr&&w.pr.length))return;const it=E.find(x=>x.k==='weapon'&&x.n===w.n&&x.ru);if(!it)return;w.rune=it.ru.p||0;w.strike=it.ru.s||0;w.pr=(it.ru.pr||[]).slice();done.push(w.n);});
+  if(c.armor&&!(Number(c.armor.pot)||Number(c.armor.res)||(c.armor.prn&&c.armor.prn.length))){const it=E.find(x=>x.k==='armor'&&x.n===c.armor.n&&x.ru);if(it){c.armor.pot=it.ru.p||0;c.armor.res=it.ru.r||0;c.armor.prn=(it.ru.pr||[]).slice();done.push(c.armor.n);}}
+  if(done.length){save();toast('Added the runes built into '+done.join(', ')+'.');setTimeout(renderAll,0);}else save();}
+let EQLOAD=false;
 function pGear(c,d){
-  traitsReady();
+  traitsReady();if(!c.ruDone){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b><span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
@@ -814,6 +847,7 @@ function petCard(c,d,p,i){
     '<button class="btn sm danger" data-act="del-pet" data-i="'+i+'">Remove creature</button></div>'+
     '<h3>Hit points</h3><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+(mx||'?')+(Number(p.tmp)?' <span class="pill">+'+p.tmp+' temp</span>':'')+'</div></div>'+
     '<div class="toolbar" style="margin-top:8px"><input id="pdm'+i+'" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="pet-dmg" data-i="'+i+'">Damage</button><button class="btn sm" data-act="pet-heal" data-i="'+i+'">Heal</button><button class="btn sm" data-act="pet-temp" data-i="'+i+'">Set temp HP</button><button class="btn sm" data-act="pet-full" data-i="'+i+'">Full HP</button></div>'+
+    '<h3>Attributes</h3><div class="abrow">'+ABK.map(k=>'<label class="abx"><span>'+AS[k]+'</span>'+inp(pre+'ab.'+k,(p.ab||{})[k]==null?'':p.ab[k],{type:'number',n:1,r:0,w:'64px',ph:'–'})+'</label>').join('')+'</div><p class="muted" style="margin:4px 0 0"><small>Modifiers, as in a stat block. Edit them if your GM or an item changes them.</small></p>'+
     '<h3>Statistics</h3><div class="grid">'+fld('Max HP',inp(pre+'hpMax',p.hpMax,{type:'number',n:1,min:0,r:1}))+fld('AC',inp(pre+'ac',p.ac,{type:'number',n:1}))+fld('Perception',inp(pre+'per',p.per,{type:'number',n:1}))+fld('Fortitude',inp(pre+'fort',p.fort,{type:'number',n:1}))+fld('Reflex',inp(pre+'ref',p.ref,{type:'number',n:1}))+fld('Will',inp(pre+'will',p.will,{type:'number',n:1}))+fld('Speed',inp(pre+'spd',p.spd,{ph:'25 feet, fly 40'}))+fld('Senses',inp(pre+'sn',p.sn,{ph:'low-light vision'}))+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><span class="tag">Quick checks</span>'+chk+'</div>'+
     '<h3>Turn tracker</h3><div class="toolbar"><div class="pips" role="group" aria-label="Actions this turn">'+pips+'</div><button class="btn sm" data-act="pet-newturn" data-i="'+i+'">New turn</button></div>'+
@@ -898,14 +932,14 @@ function addAnimalCompanion(c,it,L,gs,sp){
   if(it.sa)acts.push({n:'Special',a:'p',d:it.sa});
   if(spz&&sp&&S[sp])acts.push({n:'Specialization: '+sp,a:'p',d:S[sp]});
   const note='Worked out from the Player Core animal companion rules for level '+L+', '+(AC_ST.find(x=>x[0]===gs)||[0,gs])[1].toLowerCase()+(spz&&sp?' ('+sp+')':'')+': HP '+it.hp+' + (6 + Con) per level, proficiency = level + rank bonus, AC = 10 + Dex + unarmored. Attacks add Str to damage (finesse attacks use the better of Str and Dex to hit). Not included: item bonuses (only Speed and AC items apply, max +3 AC), barding, and Speed changes from Racer. Skills: '+k.sk.map(x=>x.n+' '+sga(x.mod)).join(', ')+'. Attributes: '+Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')+'. Source: '+it.s+'.';
-  const pet=normPet({n:it.n,k:'Animal companion',lvl:String(L),sz:k.sz,hp:k.hp,ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:it.sp,sn:it.sn,strikes:k.strikes,acts,nt:note});
+  const pet=normPet({n:it.n,k:'Animal companion',lvl:String(L),sz:k.sz,hp:k.hp,ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:it.sp,sn:it.sn,strikes:k.strikes,acts,nt:note,ab:Object.assign({},k.m)});
   c.pets=(c.pets||[]).concat([pet]);}
 function addCreature(c,it){
   const sp=(it.spl||[]).map(e=>e.n+(e.dc?' (DC '+e.dc+')':'')+': '+e.sp.map(x=>(x[0]?x[0]+'th ':'cantrip ')+x[1]).join(', ')).join('\n');
   const acts=(it.ac2||[]).map(a=>({n:a.n,a:a.a,d:a.d}));if(sp)acts.push({n:'Spells',a:'p',d:sp});
   const nt=[it.im&&it.im.length?'Immunities: '+it.im.join(', '):'',it.rs&&it.rs.length?'Resistances: '+it.rs.join(', '):'',it.wk&&it.wk.length?'Weaknesses: '+it.wk.join(', '):'',Object.keys(it.sk||{}).length?'Skills: '+Object.keys(it.sk).map(k=>k+' '+sgn(it.sk[k])).join(', '):'','Attributes: '+it.ab.map((v,i)=>AS[ABK[i]]+' '+sgn(v)).join(', '),it.ln&&it.ln.length?'Languages: '+it.ln.join(', '):'','Source: '+it.s].filter(Boolean).join('\n');
   const pet=normPet({n:it.n,k:it.t.indexOf('animal')>=0?'Animal companion':'Other',lvl:String(it.lv),sz:SZN[it.sz]||'',hp:it.hp,ac:it.ac,per:it.p,fort:it.f,ref:it.rf,will:it.w,spd:it.sp,sn:it.sn.join(', '),
-    strikes:(it.st||[]).map(x=>({n:x.n,atk:x.b,dmg:x.d,tr:x.t.join(', ')})),acts,nt});
+    strikes:(it.st||[]).map(x=>({n:x.n,atk:x.b,dmg:x.d,tr:x.t.join(', ')})),acts,nt,ab:ABK.reduce((o,k,i)=>{o[k]=it.ab[i];return o;},{})});
   c.pets=(c.pets||[]).concat([pet]);}
 
 /* ================= play tab: current HP, conditions, focus, slots, rest ================= */
@@ -1145,17 +1179,17 @@ function addItem(c,it,buy,qty,quiet){
   if(buy){const have=coinCp(c.coin);if(have<cost){toast('Not enough coin: '+money(cost)+' needed, you have '+money(have)+'.');return false;}
     const left=have-cost;c.coin={pp:0,gp:Math.floor(left/100),sp:Math.floor(left%100/10),cp:left%10};}
   const rec={n:it.n,id:it.id,q:q,b:it.b,k:it.k==='equipment'?'':it.k,pr:it.pr,per:it.per,l:it.l,r:it.r,d:it.d,loc:'pack',inv:false,u:''};
-  ['cat','dmg','grp','ac','dex','chk','spd','str','hard','hp','rng','hands'].forEach(f=>{if(it[f]!=null)rec[f]=it[f];});rec.t=it.t;
+  ['cat','dmg','grp','ac','dex','chk','spd','str','hard','hp','rng','hands','ru'].forEach(f=>{if(it[f]!=null)rec[f]=it[f];});rec.t=it.t;
   const ex=(c.items||[]).find(x=>x.id===it.id&&x.n===it.n);if(ex)ex.q=(Number(ex.q)||0)+q;else c.items.push(rec);
   if(quiet)return true;
   save();renderAll();toast((buy?'Bought ':'Added ')+it.n+(buy?' for '+money(cost):''));return true;}
 function equipItem(c,i){const x=c.items[i];if(!x)return;
   if(x.k==='armor')x.loc='worn';else if(x.k==='shield'||x.k==='weapon')x.loc='held';
   if(x.k==='armor'||x.k==='shield'){const was=x;stashWorn(c,x.k);was.loc=x.k==='armor'?'worn':'held';}
-  if(x.k==='armor'){c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:0,dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str,t:(x.t||[]).join(', '),on:{}};}
+  if(x.k==='armor'){const ru=x.ru||{};c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:ru.p||0,res:ru.r||0,prn:(ru.pr||[]).slice(),dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str,t:(x.t||[]).join(', '),on:{}};}
   else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||'',t:(x.t||[]).join(', ')};}
   else if(x.k==='weapon'){const tr=(x.t||[]).join(', ');const fin=(x.t||[]).indexOf('finesse')>=0||(x.rng&&!(x.t||[]).some(t=>/thrown/.test(t)));
-    c.weapons.push({n:x.n,cat:x.cat||'simple',abil:fin?'dex':'str',rune:0,strike:0,dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
+    const ru=x.ru||{};c.weapons.push({n:x.n,cat:x.cat||'simple',abil:fin?'dex':'str',rune:ru.p||0,strike:ru.s||0,pr:(ru.pr||[]).slice(),dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
   save();renderAll();toast('Equipped '+x.n);}
 function shieldBtn(c,d){return c.shield&&c.shield.n?'<button class="btn sm'+(d.raised?' primary':'')+'" data-act="shield-up" aria-pressed="'+d.raised+'">'+(d.raised?'Shield raised: AC '+d.ac+' (tap to lower)':'Raise shield (AC '+d.acShield+')')+'</button>':'';}
 function renderStrip(c,d){
@@ -1441,6 +1475,6 @@ function boot(){
     if(!x){toast('That share link is damaged.');return;}if(confirm('Import "'+(x.name||'a character')+'" from this share link?')){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;save();renderAll();toast('Imported '+(c.name||'character'));}});}}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
-window.__hb={derive,cur,db:()=>db,DATA,IDX};
+window.__hb={derive,weaponCalc,prereqEval,featNames,cur,db:()=>db,DATA,IDX};
 })();
 </script>
