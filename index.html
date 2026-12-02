@@ -150,7 +150,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .itm-h{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .itm-h .nm{flex:1 1 220px;min-width:0;display:grid;gap:2px}
 .itm-h .qty{display:flex;gap:4px;align-items:center}
-.abrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.abx{display:grid;gap:2px;text-align:center}.abx span{font-weight:700;font-size:.8rem;color:var(--muted)}.abx input{width:100%!important;text-align:center}@media(max-width:480px){.abrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.abrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:520px}.abx{display:grid;gap:2px;text-align:center}.abx span{font-weight:700;font-size:.8rem;color:var(--muted)}.abx input{width:100%;text-align:center;font-size:1.1rem;font-weight:700;padding:8px 4px;-moz-appearance:textfield}.abx input::-webkit-outer-spin-button,.abx input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}@media(max-width:480px){.abrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .itm-h .qn{min-width:26px;text-align:center;font-weight:700}.itm-h .nm b{font-size:1.02rem}.itm-h .nm small{display:block;color:var(--muted)}.itm-h .nm .note-u{font-style:italic}.itm-d{margin-top:4px}.itm-d>summary{font-size:.85rem;cursor:pointer;color:var(--muted)}.itm .pill.ok{background:#1f6f43;color:#fff}
 .itm-n{margin-top:6px}
 .lg-row{padding:4px 0;border-bottom:1px dashed var(--line)} .lg-row:last-child{border:0}
@@ -689,7 +689,7 @@ function pProf(c,d){
   const row=k=>'<tr><td>'+RLABEL[k]+'</td><td>'+rs(k)+'</td><td>'+rkb(d.R[k].rank)+'</td><td class="n"><b>'+(val[k]==null?'':sg(val[k]))+'</b></td></tr>';
   const applied=d.cls.prog.filter(x=>x.l<=d.lvl).map(x=>'<li>Level '+x.l+' '+esc(x.f)+': '+RLABEL[x.k]+' → '+RK[x.r]+'</li>').join('');
   const chk=(d.cls.chk||[]).concat(d.cls.sub.filter(s=>/Path to Perfection|Doctrine/.test(s.label)).map(s=>s.label+' (choice)'));
-  return pDefenses(c,d)+'<section class="card"><h2>Proficiency ranks</h2><div class="note">Ranks start from your class and rise automatically from class features up to level '+d.lvl+' (read from each feature\'s text). Use the drop-downs to override any rank, for example when a feature lets you choose.'+
+  return '<section class="card"><h2>Proficiency ranks</h2><div class="note">Ranks start from your class and rise automatically from class features up to level '+d.lvl+' (read from each feature\'s text). Use the drop-downs to override any rank, for example when a feature lets you choose.'+
     (chk.length?'<br><b>Check by hand:</b> '+chk.map(esc).join('; ')+'.':'')+'</div>'+
     '<div class="tw"><table><tr><th>Statistic</th><th>Rank</th><th></th><th class="n">Modifier</th></tr>'+['per','fort','ref','will','cdc','spell'].map(row).join('')+'</table></div>'+
     '<h3>Weapons</h3><div class="tw"><table><tr><th>Category</th><th>Rank</th><th></th><th></th></tr>'+['w.unarmed','w.simple','w.martial','w.advanced'].map(row).join('')+'</table></div>'+
@@ -775,13 +775,19 @@ function wearFromList(c,it){stashWorn(c,it.k);
 function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
   const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
   return '<div class="runes-row"><span class="tag">Property runes</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
-function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ruDone)return;c.ruDone=true;const done=[];
-  (c.weapons||[]).forEach(w=>{if(Number(w.rune)||Number(w.strike)||(w.pr&&w.pr.length))return;const it=E.find(x=>x.k==='weapon'&&x.n===w.n&&x.ru);if(!it)return;w.rune=it.ru.p||0;w.strike=it.ru.s||0;w.pr=(it.ru.pr||[]).slice();done.push(w.n);});
-  if(c.armor&&!(Number(c.armor.pot)||Number(c.armor.res)||(c.armor.prn&&c.armor.prn.length))){const it=E.find(x=>x.k==='armor'&&x.n===c.armor.n&&x.ru);if(it){c.armor.pot=it.ru.p||0;c.armor.res=it.ru.r||0;c.armor.prn=(it.ru.pr||[]).slice();done.push(c.armor.n);}}
+function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ru2)return;c.ru2=true;c.ruDone=true;const done=[];
+  const nm=z=>String(z||'').toLowerCase().trim();
+  const fill=(o,it,pk,sk,prk)=>{let ch=false;const p=it.ru.p||0,st=it.ru.s||0,r=it.ru.r||0;
+    if(pk&&(Number(o[pk])||0)<p){o[pk]=p;ch=true;}
+    if(sk&&(Number(o[sk])||0)<(sk==='res'?r:st)){o[sk]=sk==='res'?r:st;ch=true;}
+    const have=o[prk]||[];const add=(it.ru.pr||[]).filter(x=>have.indexOf(x)<0);if(add.length){o[prk]=have.concat(add);ch=true;}return ch;};
+  (c.weapons||[]).forEach(w=>{const it=E.find(x=>x.k==='weapon'&&nm(x.n)===nm(w.n)&&x.ru);if(it&&fill(w,it,'rune','strike','pr'))done.push(w.n);});
+  if(c.armor&&c.armor.n){const it=E.find(x=>x.k==='armor'&&nm(x.n)===nm(c.armor.n)&&x.ru);if(it&&fill(c.armor,it,'pot','res','prn'))done.push(c.armor.n);}
   if(done.length){save();toast('Added the runes built into '+done.join(', ')+'.');setTimeout(renderAll,0);}else save();}
 let EQLOAD=false;
+function ensureRunes(c){if(!c||c.ru2)return;if(DATA.equipment){builtinRunes(c);return;}if(EQLOAD||!((c.weapons||[]).length||(c.armor&&c.armor.n)))return;EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}
 function pGear(c,d){
-  traitsReady();if(!c.ruDone){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
+  traitsReady();if(!c.ru2){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b><span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
@@ -799,7 +805,7 @@ function pGear(c,d){
     return '<h3>'+L[1]+' <small>· '+idx.length+' item'+(idx.length===1?'':'s')+(L[0]==='left'?'':' · '+Math.floor(tenths/10)+(tenths%10?' + '+tenths%10+'L':'')+' Bulk')+'</small></h3>'+idx.map(i=>itemRow(c.items[i],i)).join('');}).join('');
   const val=(c.items||[]).reduce((s,x)=>s+(x.pr!=null?Math.ceil(x.pr*(Number(x.q)||0)/(x.per||1)):0),0);
   const ar=c.armor;
-  return warns(d,'gear')+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
+  return warns(d,'gear')+pDefenses(c,d)+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
      fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+'</div>'+
      '<div class="sum"><span class="pill">'+esc(ar.cat||'unarmored')+'</span>'+(Number(ar.bonus)?'<span class="pill">+'+Number(ar.bonus)+' AC</span>':'')+(ar.dexCap!==''&&ar.dexCap!=null?'<span class="pill">Dex cap +'+esc(ar.dexCap)+'</span>':'')+(Number(ar.chk)?'<span class="pill">check '+esc(ar.chk)+'</span>':'')+(Number(ar.spd)?'<span class="pill">speed '+esc(ar.spd)+'</span>':'')+(c.shield.n?'<span class="pill">shield +'+esc(c.shield.bonus)+' AC</span>':'')+'</div>'+
      (c.shield.n?'<div class="toolbar" style="margin:6px 0">'+shieldBtn(c,d)+'<small class="muted">Adds the shield bonus to your AC until you lower it, rest or start a new encounter.</small></div>':'')+
@@ -847,7 +853,7 @@ function petCard(c,d,p,i){
     '<button class="btn sm danger" data-act="del-pet" data-i="'+i+'">Remove creature</button></div>'+
     '<h3>Hit points</h3><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+(mx||'?')+(Number(p.tmp)?' <span class="pill">+'+p.tmp+' temp</span>':'')+'</div></div>'+
     '<div class="toolbar" style="margin-top:8px"><input id="pdm'+i+'" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="pet-dmg" data-i="'+i+'">Damage</button><button class="btn sm" data-act="pet-heal" data-i="'+i+'">Heal</button><button class="btn sm" data-act="pet-temp" data-i="'+i+'">Set temp HP</button><button class="btn sm" data-act="pet-full" data-i="'+i+'">Full HP</button></div>'+
-    '<h3>Attributes</h3><div class="abrow">'+ABK.map(k=>'<label class="abx"><span>'+AS[k]+'</span>'+inp(pre+'ab.'+k,(p.ab||{})[k]==null?'':p.ab[k],{type:'number',n:1,r:0,w:'64px',ph:'–'})+'</label>').join('')+'</div><p class="muted" style="margin:4px 0 0"><small>Modifiers, as in a stat block. Edit them if your GM or an item changes them.</small></p>'+
+    '<h3>Attributes</h3><div class="abrow">'+ABK.map(k=>'<label class="abx"><span>'+AS[k]+'</span>'+inp(pre+'ab.'+k,(p.ab||{})[k]==null?'':p.ab[k],{type:'number',n:1,r:0,ph:'–'})+'</label>').join('')+'</div><p class="muted" style="margin:4px 0 0"><small>Modifiers, as in a stat block. Edit them if your GM or an item changes them.</small></p>'+
     '<h3>Statistics</h3><div class="grid">'+fld('Max HP',inp(pre+'hpMax',p.hpMax,{type:'number',n:1,min:0,r:1}))+fld('AC',inp(pre+'ac',p.ac,{type:'number',n:1}))+fld('Perception',inp(pre+'per',p.per,{type:'number',n:1}))+fld('Fortitude',inp(pre+'fort',p.fort,{type:'number',n:1}))+fld('Reflex',inp(pre+'ref',p.ref,{type:'number',n:1}))+fld('Will',inp(pre+'will',p.will,{type:'number',n:1}))+fld('Speed',inp(pre+'spd',p.spd,{ph:'25 feet, fly 40'}))+fld('Senses',inp(pre+'sn',p.sn,{ph:'low-light vision'}))+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><span class="tag">Quick checks</span>'+chk+'</div>'+
     '<h3>Turn tracker</h3><div class="toolbar"><div class="pips" role="group" aria-label="Actions this turn">'+pips+'</div><button class="btn sm" data-act="pet-newturn" data-i="'+i+'">New turn</button></div>'+
@@ -1203,6 +1209,7 @@ function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x
 function renderSide(){try{const c=cur(),d=derive(c);renderStrip(c,d);renderTabs(d);renderSel();}catch(e){console.error(e);}}
 function renderAll(){
   const c=cur();let d;
+  if(!c.ru2)setTimeout(()=>ensureRunes(c),0);
   try{d=derive(c);const a=document.activeElement,fp=a&&a.dataset?a.dataset.p:null;
     const pn=$('#panel'),ok=tab+'|'+c.id,was=pn.dataset.ok===ok?Array.from(pn.querySelectorAll('details')).map(x=>x.open):[];
     renderStrip(c,d);renderTabs(d);renderSel();pn.innerHTML=backupBanner()+PANELS[tab](c,d);pn.dataset.ok=ok;
