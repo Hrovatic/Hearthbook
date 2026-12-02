@@ -775,14 +775,19 @@ function wearFromList(c,it){stashWorn(c,it.k);
 function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
   const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
   return '<div class="runes-row"><span class="tag">Property runes</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
-function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ruDone)return;c.ruDone=true;const done=[];
-  (c.weapons||[]).forEach(w=>{if(Number(w.rune)||Number(w.strike)||(w.pr&&w.pr.length))return;const it=E.find(x=>x.k==='weapon'&&String(x.n).toLowerCase()===String(w.n||'').toLowerCase().trim()&&x.ru);if(!it)return;w.rune=it.ru.p||0;w.strike=it.ru.s||0;w.pr=(it.ru.pr||[]).slice();done.push(w.n);});
-  if(c.armor&&!(Number(c.armor.pot)||Number(c.armor.res)||(c.armor.prn&&c.armor.prn.length))){const it=E.find(x=>x.k==='armor'&&String(x.n).toLowerCase()===String(c.armor.n||'').toLowerCase().trim()&&x.ru);if(it){c.armor.pot=it.ru.p||0;c.armor.res=it.ru.r||0;c.armor.prn=(it.ru.pr||[]).slice();done.push(c.armor.n);}}
+function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ru2)return;c.ru2=true;c.ruDone=true;const done=[];
+  const nm=z=>String(z||'').toLowerCase().trim();
+  const fill=(o,it,pk,sk,prk)=>{let ch=false;const p=it.ru.p||0,st=it.ru.s||0,r=it.ru.r||0;
+    if(pk&&(Number(o[pk])||0)<p){o[pk]=p;ch=true;}
+    if(sk&&(Number(o[sk])||0)<(sk==='res'?r:st)){o[sk]=sk==='res'?r:st;ch=true;}
+    const have=o[prk]||[];const add=(it.ru.pr||[]).filter(x=>have.indexOf(x)<0);if(add.length){o[prk]=have.concat(add);ch=true;}return ch;};
+  (c.weapons||[]).forEach(w=>{const it=E.find(x=>x.k==='weapon'&&nm(x.n)===nm(w.n)&&x.ru);if(it&&fill(w,it,'rune','strike','pr'))done.push(w.n);});
+  if(c.armor&&c.armor.n){const it=E.find(x=>x.k==='armor'&&nm(x.n)===nm(c.armor.n)&&x.ru);if(it&&fill(c.armor,it,'pot','res','prn'))done.push(c.armor.n);}
   if(done.length){save();toast('Added the runes built into '+done.join(', ')+'.');setTimeout(renderAll,0);}else save();}
 let EQLOAD=false;
-function ensureRunes(c){if(!c||c.ruDone)return;if(DATA.equipment){builtinRunes(c);return;}if(EQLOAD||!((c.weapons||[]).length||(c.armor&&c.armor.n)))return;EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}
+function ensureRunes(c){if(!c||c.ru2)return;if(DATA.equipment){builtinRunes(c);return;}if(EQLOAD||!((c.weapons||[]).length||(c.armor&&c.armor.n)))return;EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}
 function pGear(c,d){
-  traitsReady();if(!c.ruDone){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
+  traitsReady();if(!c.ru2){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b><span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
@@ -1204,7 +1209,7 @@ function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x
 function renderSide(){try{const c=cur(),d=derive(c);renderStrip(c,d);renderTabs(d);renderSel();}catch(e){console.error(e);}}
 function renderAll(){
   const c=cur();let d;
-  if(!c.ruDone)setTimeout(()=>ensureRunes(c),0);
+  if(!c.ru2)setTimeout(()=>ensureRunes(c),0);
   try{d=derive(c);const a=document.activeElement,fp=a&&a.dataset?a.dataset.p:null;
     const pn=$('#panel'),ok=tab+'|'+c.id,was=pn.dataset.ok===ok?Array.from(pn.querySelectorAll('details')).map(x=>x.open):[];
     renderStrip(c,d);renderTabs(d);renderSel();pn.innerHTML=backupBanner()+PANELS[tab](c,d);pn.dataset.ok=ok;
