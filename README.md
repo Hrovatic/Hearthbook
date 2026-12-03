@@ -47,6 +47,7 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Weapon and armor runes (potency, striking, resilient, property runes) with their effects on attacks, damage and saves
 - Feat prerequisite and level checks that warn without blocking you
 - Play tab: HP, temporary HP, hero points, dying, wounded, conditions, spell slots, focus points and a Rest button
+- Play tab actions: your own actions (strikes, feats, class features, prepared tactics) grouped by cost, plus general actions with your skill modifiers, Roll buttons and a search box
 - Rollers for skills, saves and initiative, with fortune/misfortune and a roll log
 - Level-up wizard that shows what the next level gives you
 - Backups: download as JSON, a share link, and a weekly reminder; the browser is asked to keep your data

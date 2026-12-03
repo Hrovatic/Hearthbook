@@ -150,6 +150,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .itm-h{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .itm-h .nm{flex:1 1 220px;min-width:0;display:grid;gap:2px}
 .itm-h .qty{display:flex;gap:4px;align-items:center}
+.acts{display:grid;gap:6px}.ax{border:1px solid var(--line);border-radius:4px;padding:8px 10px;background:var(--surface2)}.ax.dim{opacity:.65}.ax[hidden]{display:none}.ax .ah{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ax .grow{flex:1}.ax .cost{min-width:2.4em;font-weight:700;color:var(--accent,#9a5b2e)}.ax .amod b{font-size:1.1rem}.ax details{margin-top:4px}.ax .desc{white-space:pre-wrap}.seg{display:flex;gap:6px;flex-wrap:wrap}
 .abrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:520px}.abx{display:grid;gap:2px;text-align:center}.abx span{font-weight:700;font-size:.8rem;color:var(--muted)}.abx input{width:100%;text-align:center;font-size:1.1rem;font-weight:700;padding:8px 4px;-moz-appearance:textfield}.abx input::-webkit-outer-spin-button,.abx input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}@media(max-width:480px){.abrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .itm-h .qn{min-width:26px;text-align:center;font-weight:700}.itm-h .nm b{font-size:1.02rem}.itm-h .nm small{display:block;color:var(--muted)}.itm-h .nm .note-u{font-style:italic}.itm-d{margin-top:4px}.itm-d>summary{font-size:.85rem;cursor:pointer;color:var(--muted)}.itm .pill.ok{background:#1f6f43;color:#fff}
 .itm-n{margin-top:6px}
@@ -953,6 +954,65 @@ let PLOAD=false;
 function playHp(c,d){const P=c.play;return P.hp==null?d.hp:Math.min(P.hp,d.hp);}
 function setCondV(P,id,n,v){const i=P.conds.findIndex(x=>x.id===id);if(v<=0){if(i>=0)P.conds.splice(i,1);return;}if(i>=0)P.conds[i].v=v;else P.conds.push({id,n,v});}
 function condV(P,id){const x=P.conds.find(y=>y.id===id);return x?(x.v==null?1:x.v):0;}
+
+/* ================= Play tab: actions ================= */
+let ACT={tab:'mine',q:''},FLOAD=false;
+const GEN_SK={'Demoralize':'Intimidation','Coerce':'Intimidation','Feint':'Deception','Create a Diversion':'Deception','Lie':'Deception','Impersonate':'Deception','Grapple':'Athletics','Shove':'Athletics','Trip':'Athletics','Disarm':'Athletics','Reposition':'Athletics','Force Open':'Athletics','Climb':'Athletics','Swim':'Athletics','High Jump':'Athletics','Long Jump':'Athletics','Escape':'Athletics/Acrobatics','Balance':'Acrobatics','Squeeze':'Acrobatics','Tumble Through':'Acrobatics','Maneuver in Flight':'Acrobatics','Hide':'Stealth','Sneak':'Stealth','Conceal an Object':'Stealth','Cover Tracks':'Survival','Track':'Survival','Sense Direction':'Survival','Subsist':'Survival','Command an Animal':'Nature','Seek':'Perception','Sense Motive':'Perception','Administer First Aid':'Medicine','Treat Disease':'Medicine','Treat Poison':'Medicine','Request':'Diplomacy','Make an Impression':'Diplomacy','Gather Information':'Diplomacy','Perform':'Performance','Pick a Lock':'Thievery','Disable a Device':'Thievery','Palm an Object':'Thievery','Steal':'Thievery','Craft':'Crafting','Repair':'Crafting','Create Forgery':'Society','Decipher Writing':'Society'};
+const GEN_TOP=['Strike','Stride','Step','Raise a Shield','Interact','Seek','Aid','Take Cover','Drop Prone','Stand','Escape','Ready','Delay','Sustain','Cast a Spell','Leap','Crawl','Point Out','Sense Motive','Release'];
+const actGlyph=k=>k==='1'?'◆':k==='2'?'◆◆':k==='3'?'◆◆◆':k==='r'?'↩':k==='f'?'◇':'';
+function actRow(a,d,c){
+  const k=costKey(a.a).toLowerCase(),sk=GEN_SK[a.n];let mod=null,lab='';
+  if(a.mod!=null){mod=a.mod;lab=a.lab||'';}
+  else if(sk){const f=n=>n==='Perception'?d.per:((d.skills.find(x=>x.n===n)||{}).mod);const parts=sk.split('/').map(f).filter(v=>v!=null);if(parts.length){mod=Math.max.apply(null,parts);lab=sk.replace('/',' or ');}}
+  const tr=(a.t||[]).length?'<div class="chips" style="margin:4px 0">'+a.t.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>':'';
+  return '<div class="ax'+(a.dim?' dim':'')+'" data-s="'+esc((a.n+' '+(a.t||[]).join(' ')+' '+(a.src||'')).toLowerCase())+'"><div class="ah"><span class="cost" title="'+costText(k)+'" aria-label="'+costText(k)+'">'+actGlyph(k)+'</span><b>'+esc(a.n)+'</b>'+
+    (a.src?'<small class="muted">'+esc(a.src)+'</small>':'')+'<span class="grow"></span>'+(mod!=null?'<span class="amod"><b>'+sg(mod)+'</b> <small>'+esc(lab)+'</small></span><button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+esc(a.n)+'" data-b="'+mod+'" aria-label="Roll '+esc(a.n)+'">Roll</button>':'')+(a.btn||'')+'</div>'+
+    (a.d?'<details><summary>Details</summary>'+tr+'<div class="desc">'+esc(a.d)+'</div></details>':'')+'</div>';}
+function actGroup(h,rows,note){return rows.length?'<h3>'+h+' <span class="muted">('+rows.length+')</span></h3>'+(note?'<p class="muted" style="margin:0 0 6px"><small>'+note+'</small></p>':'')+'<div class="acts">'+rows.join('')+'</div>':'';}
+function pActions(c,d){
+  const CA=(DATA.companion&&DATA.companion.actions)||[],FE=DATA.feats?featIdx():null;
+  if(!DATA.feats&&!FLOAD){FLOAD=true;need('feats').then(()=>{FLOAD=false;if(tab==='play')renderAll();}).catch(()=>{FLOAD=false;});}
+  const seg='<div class="seg" role="tablist"><button class="btn sm'+(ACT.tab==='mine'?' primary':'')+'" data-act="act-tab" data-t="mine" role="tab" aria-selected="'+(ACT.tab==='mine')+'">'+esc(c.name||'Your')+'’s actions</button><button class="btn sm'+(ACT.tab==='gen'?' primary':'')+'" data-act="act-tab" data-t="gen" role="tab" aria-selected="'+(ACT.tab==='gen')+'">General actions</button></div>'+
+    '<input id="actq" type="search" placeholder="Search actions" value="'+esc(ACT.q)+'" aria-label="Search actions" style="margin-top:8px">';
+  let body='';
+  if(ACT.tab==='gen'){
+    const by=cat=>CA.filter(a=>a.c===cat);const ord=a=>{const i=GEN_TOP.indexOf(a.n);return i<0?999:i;};
+    const mk=a=>actRow({n:a.n,a:a.a,t:a.t,d:a.d},d,c);
+    const basic=by('basic').slice().sort((x,y)=>ord(x)-ord(y)||x.n.localeCompare(y.n)).map(mk);
+    const skill=by('skill').slice().sort((x,y)=>x.n.localeCompare(y.n)).map(mk);
+    const exp=by('exploration').slice().sort((x,y)=>x.n.localeCompare(y.n)).map(mk),dt=by('downtime').slice().sort((x,y)=>x.n.localeCompare(y.n)).map(mk);
+    const wp=(c.weapons||[]).map(w=>{const x=weaponCalc(c,d,w);return esc(w.n||'Weapon')+' '+sg(x.atk);}).join(', ');
+    body=!CA.length?'<p class="muted">Loading actions…</p>':
+      '<p class="muted" style="margin:8px 0 0"><small>Every character can use these. Your own modifier is shown where the action rolls a skill'+(wp?'; for Strike use your weapons ('+wp+')':'')+'. Tap Details for the rules text.</small></p>'+
+      actGroup('Basic actions',basic)+actGroup('Skill actions',skill)+'<details style="margin-top:10px"><summary>Exploration and downtime ('+(exp.length+dt.length)+')</summary>'+actGroup('Exploration',exp)+actGroup('Downtime',dt)+'</details>';
+  }else{
+    const seen={},own=[],add=(n,lv)=>{const k=String(n||'').toLowerCase().trim();if(k&&!seen[k]){seen[k]=1;own.push(n);}};
+    featNames(c,d.cls,d.lvl).forEach(n=>add(n));
+    const cAct={};CA.forEach(a=>{const k=a.n.toLowerCase();if(a.c!=='basic'&&a.c!=='skill'&&!cAct[k])cAct[k]=a;});
+    const one=[],two=[],three=[],rea=[],fre=[];let passive=0;
+    const put=(o,k)=>{(k==='1'?one:k==='2'?two:k==='3'?three:k==='r'?rea:fre).push(actRow(o,d,c));};
+    own.forEach(n=>{const k=String(n).toLowerCase().trim();let f=FE&&FE[k];f=Array.isArray(f)?f[0]:f;
+      let a=f&&f.a!==''&&f.a!=null&&String(f.a).toLowerCase()!=='p'?{a:f.a,t:f.t,d:f.d,n:f.n,src:({class:'Class feat',ancestry:'Ancestry feat',skill:'Skill feat',general:'General feat',archetype:'Archetype feat',background:'Background'}[f.c]||f.c||'Feat')+(f.l?' '+f.l:'')}:null;
+      if(!a&&cAct[k]&&String(cAct[k].a).toLowerCase()!=='p')a={a:cAct[k].a,t:cAct[k].t,d:cAct[k].d,n:cAct[k].n,src:'Class feature'};
+      if(!a){if(f||cAct[k])passive++;return;}put(a,costKey(a.a).toLowerCase());});
+    if(c.shield&&c.shield.n)one.unshift(actRow({n:'Raise a Shield',a:1,t:['']  ,d:'Raise your '+c.shield.n+' to gain its circumstance bonus to AC until the start of your next turn. You can then use Shield Block as a reaction if you have it.',btn:'<button class="btn sm'+(c.shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!c.shield.up)+'">'+(c.shield.up?'Lower':'Raise')+'</button>',src:c.shield.n},d,c));
+    const strikes=(c.weapons||[]).map(w=>{const x=weaponCalc(c,d,w),ag=/agile/i.test(w.tr||'')?1:0,nm=esc(w.n||'Weapon');
+      const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+nm+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
+      return '<div class="ax"><div class="ah"><span class="cost" title="1 action">◆</span><b>Strike</b><small class="muted">'+nm+'</small><span class="grow"></span><span class="amod"><b>'+sg(x.atk)+'</b> <small>'+esc(x.dmg)+'</small></span></div><div class="toolbar" style="margin-top:6px">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+nm+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+nm+'" data-dmg="'+esc(x.dmg)+'">Crit</button></div></div>';});
+    const C=c.col||{},I=colInfo(c,d),tac=[],tacF=[];
+    if(I&&I.kind==='tac'){(C.tac||[]).forEach(n=>{const t=I.pool.find(x=>x.n===n);if(!t)return;const prep=(C.prep||[]).indexOf(n)>=0;
+      const o={n:t.n,a:t.a,t:t.t,d:t.d,src:t.tier+(prep?' · prepared':' · in folio only'),dim:!prep};(prep?tac:tacF).push(actRow(o,d,c));});}
+    body=(!DATA.feats?'<p class="muted" style="margin:8px 0 0">Loading your feats…</p>':'')+
+      actGroup('Strikes',strikes,'Tap a button to roll to hit or damage. The roll log is at the top.')+
+      actGroup('One action',one)+actGroup('Two actions',two)+actGroup('Three actions',three)+actGroup('Reactions',rea)+actGroup('Free actions',fre)+
+      actGroup('Prepared tactics',tac,'Commander tactics you prepared today. Change them on the Feats tab.')+(tacF.length?'<details style="margin-top:10px"><summary>Other tactics in your folio ('+tacF.length+')</summary><div class="acts">'+tacF.join('')+'</div></details>':'')+
+      (passive?'<p class="muted"><small>'+passive+' of your feats and class features have no action and are always on. See the Feats tab.</small></p>':'')+
+      '<p class="muted"><small>Spells and focus spells are on the Spells tab. Use Cast a Spell under General actions for the rules.</small></p>';
+    if(!one.length&&!two.length&&!three.length&&!rea.length&&!fre.length&&!strikes.length&&!tac.length&&DATA.feats)body+='<p class="muted">No actions yet. Pick feats and class options on the Feats tab, or add a weapon on the Gear tab.</p>';
+  }
+  return '<section class="card" id="actcard"><h2>Actions</h2><p class="muted" style="margin-top:0"><small>◆ one action, ◆◆ two, ◆◆◆ three, ↩ reaction, ◇ free action.</small></p>'+seg+'<div id="actbody">'+body+'</div></section>';}
+function filterActs(){const q=ACT.q.trim().toLowerCase(),b=$('#actbody');if(!b)return;b.querySelectorAll('.ax').forEach(e=>{e.hidden=!!q&&e.dataset.s.indexOf(q)<0;});if(q)b.querySelectorAll('details').forEach(e=>{if(e.querySelector('.ax:not([hidden])'))e.open=true;});}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='actq'){ACT.q=e.target.value;filterActs();}});
 function pPlay(c,d){
   if(!DATA.companion&&!PLOAD){PLOAD=true;need('companion').then(()=>{PLOAD=false;if(tab==='play')renderAll();}).catch(()=>{PLOAD=false;});}
   const P=c.play,hp=playHp(c,d),mx=d.hp,pct=mx?Math.max(0,Math.min(100,hp/mx*100)):0,CD=(DATA.companion&&DATA.companion.conditions)||[];
@@ -973,7 +1033,7 @@ function pPlay(c,d){
     '<h3>Death and dying</h3><div class="stps">'+stp('dying','Dying')+stp('wounded','Wounded')+stp('doomed','Doomed')+stp('drained','Drained')+'</div>'+
     '<p class="muted"><small>Going to 0 HP sets Dying to 1 plus your Wounded value (you lose the dying condition by being healed above 0 HP, which raises Wounded by 1). A critical hit that drops you adds one more Dying: use +.</small></p>'+
     '<h3>Hero points</h3><div class="pips" role="group" aria-label="Hero points">'+hero+'</div> <button class="btn sm" data-act="play-hero-spend">Spend 1 (reroll)</button> <button class="btn sm" data-act="play-hero-all" title="Spend all hero points to avoid dying">Spend all (cheat death)</button></section>'+
-    '<section class="card"><h2>Rest and refresh</h2><div class="toolbar"><button class="btn primary" data-act="play-rest">Rest 8 hours and prepare</button><button class="btn" data-act="play-refocus">Refocus (+1 focus)</button><button class="btn" data-act="play-enc">New encounter</button></div>'+
+    pActions(c,d)+'<section class="card"><h2>Rest and refresh</h2><div class="toolbar"><button class="btn primary" data-act="play-rest">Rest 8 hours and prepare</button><button class="btn" data-act="play-refocus">Refocus (+1 focus)</button><button class="btn" data-act="play-enc">New encounter</button></div>'+
     '<p class="muted"><small>Resting heals your Constitution modifier (minimum 1) times your level, lowers Doomed and Drained by 1, refills spell slots, your focus pool and daily abilities. Refocus gives back 1 focus point. A new encounter refreshes the "each encounter" abilities and your creatures\' turn trackers. Hearthbook cannot tell if you rested badly: halve the healing by hand.</small></p></section>'+
     '<section class="card"><h2>Focus and spell slots</h2><div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:6px"><span>Focus pool size</span>'+inp('sp.fmax',c.sp.fmax,{type:'number',n:1,min:0,max:3,w:'70px',r:1})+'</label><div class="pips" role="group" aria-label="Focus points">'+fpips+'</div></div>'+
     (slots?'<h3>Spell slots (tap a slot to mark it used)</h3>'+slots:'<p class="muted">Enter your slots per rank on the Spells tab to track them here.</p>')+'</section>'+
@@ -1453,6 +1513,7 @@ document.addEventListener('click',e=>{
   else if(act==='roll-flat'){const q=rnd(20),dc=Number(b.dataset.dc);logRoll('Flat check','DC '+dc+': d20 ('+q+') = <b>'+(q>=dc?'success':'failure')+'</b>');return;}
   else if(act==='roll-atk'){doStrike(b.dataset.n,Number(b.dataset.b)||0,Number(b.dataset.m)||0,b.dataset.ag==='1');return;}
   else if(act==='roll-dmg'){doDamage(b.dataset.n,b.dataset.dmg,b.dataset.crit==='1');return;}
+  else if(act==='act-tab'){ACT.tab=b.dataset.t;renderAll();return;}
   else if(act==='roll-chk'){doCheck(b.dataset.n,Number(b.dataset.b)||0,b.dataset.l);return;}
   else if(act==='item-q'){const x=c.items[i];x.q=Math.max(0,(Number(x.q)||0)+Number(b.dataset.d));}
   else if(act==='coin-add'||act==='coin-spend'){const n=parseInt($('#coinAmt').value,10),u=$('#coinUnit').value;if(!(n>0)){toast('Enter an amount first.');return;}
