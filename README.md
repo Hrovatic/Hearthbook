@@ -55,3 +55,8 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Only feats you qualify for in the feat picker (toggle)
 - Raise shield toggle that adds the shield bonus to AC
 - Animal companions from Player Core (Ape to Wolf, including Dromaeosaur) with young/mature/nimble/savage/specialized stats worked out for your level
+- Subclass choices (doctrine, racket, bloodline, patron and so on) grant their skills, feats, actions, proficiencies and key attribute automatically
+- Weapon group mastery for Fighters, firearms and crossbows for Gunslingers, and a Cleric's favored weapon
+- Spell slots from the class tables, divine font, and a focus pool that follows your focus spells
+- Shield HP with Shield Block, recovery checks, and conditions such as Prone, Off-Guard and Fatigued applied to your numbers
+- Animal companions can be worked out again for a new level or stage
