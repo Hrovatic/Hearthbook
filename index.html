@@ -446,7 +446,7 @@ function derive(c){
    if(any(['immobilized','grabbed','restrained','paralyzed','unconscious'])){d.speed=0;L.push('cannot move: Speed 0');}
    d.drained=cv('drained');d.dyingV=cv('dying');d.woundedV=cv('wounded');d.doomedV=cv('doomed');
    if(d.drained){d.hp=Math.max(1,d.hp-d.drained*lvl);d.hpParts.push({l:'Drained '+d.drained+' x level '+lvl,v:-d.drained*lvl});}}
-  d.acBase=d.ac;{const sh=c.shield||{},mx=parseInt(sh.hp,10)||0,now=sh.cur==null||sh.cur===''?mx:Math.min(mx,Number(sh.cur)||0);d.sh={max:mx,cur:now,bt:Math.floor(mx/2),hard:parseInt(sh.hardness,10)||0,broken:mx>0&&now<=Math.floor(mx/2)};}d.raised=!!(c.shield&&c.shield.n&&c.shield.up&&!d.sh.broken);if(d.raised)d.ac=d.acShield;
+  d.acBase=d.ac;{const sh=c.shield||{},SS=shieldStats(sh),mx=SS.max,now=sh.cur==null||sh.cur===''?mx:Math.min(mx,Number(sh.cur)||0);d.sh={max:mx,cur:now,bt:Math.floor(mx/2),hard:SS.hard,f:SS.f,h0:SS.h0,hp0:SS.hp0,broken:mx>0&&now<=Math.floor(mx/2)};}d.raised=!!(c.shield&&c.shield.n&&c.shield.up&&!d.sh.broken);if(d.raised)d.ac=d.acShield;
   // languages
   d.langFixed=anc.lang.slice();d.langN=Math.max(0,m1.int)+Math.max(0,mp.int-m1.int)+(anc.xlc||0);
   // feat slots straight from the class tables in the data
@@ -574,6 +574,9 @@ function slotsOf(c,d,r){const m=(c.sp&&c.sp.slots||{})[r];if(m!==''&&m!=null)ret
 function fontOf(c,d){return d.cls.id==='cleric'?(d.lvl>=15?6:d.lvl>=5?5:4):0;}
 function focusMax(c){const m=c.sp.fmax;if(m!==''&&m!=null)return parseInt(m,10)||0;return Math.min(3,(c.spells||[]).filter(s=>s.k==='focus'&&s.rk>0).length);}
 /* your rank with one weapon: category, plus weapon group mastery, crossbows and firearms, or a deity's favored weapon */
+/* reinforcing runes: [name, Hardness added, HP added, highest Hardness, highest HP]. The cap never lowers a shield that is already better */
+const SHR=[['None',0,0,0,0],['Minor',3,44,8,64],['Lesser',3,52,10,80],['Moderate',3,64,13,104],['Greater',5,80,15,120],['Major',5,84,17,136],['Supreme',7,108,20,160]];
+function shieldStats(sh){const h=parseInt(sh.hardness,10)||0,hp=parseInt(sh.hp,10)||0,f=Number(sh.rf)||0,R=SHR[f]||SHR[0],up=(b,a,m)=>f?Math.max(b,Math.min(m,b+a)):b;return {f,h0:h,hp0:hp,hard:up(h,R[1],R[3]),max:up(hp,R[2],R[4])};}
 function weaponRank(c,d,w){const cat=w.cat||'simple',R=d.R['w.'+cat];let r=R?R.rank:0,why='';const L=d.lvl,g=w.grp||'',adv=cat==='advanced';
   const up=(v,t)=>{if(v>r){r=v;why=t;}};if(R&&R.ov!=null)return {r,why};
   if(d.cls.id==='fighter'&&g&&g===c.wgrp&&L>=5)up(L>=13?(adv?3:4):(adv?2:3),'fighter weapon mastery ('+g+')');
@@ -825,11 +828,16 @@ const LOCS=[['worn','Worn'],['held','Held and ready'],['pack','Backpack and stow
 const WGRP=['axe','bomb','bow','brawling','club','crossbow','dart','firearm','flail','hammer','knife','pick','polearm','shield','sling','spear','sword'];
 const COINM={pp:1000,gp:100,sp:10,cp:1};
 const setCoins=(c,cp,pp)=>{cp=Math.max(0,Math.round(cp));const p=pp?Math.floor(cp/1000):0;cp-=p*1000;c.coin={pp:p,gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10};};
+const runeTier=x=>{const m=/^Reinforcing Rune \((\w+)\)$/.exec(x.n||'');return m?Math.max(0,SHR.findIndex(r=>r[0]===m[1])):0;};
+function putShieldRune(c,i){const x=c.items[i],f=runeTier(x),sh=c.shield;if(!sh||!sh.n){toast('Equip a shield first.');return;}
+  const now=shieldStats(sh),nx=shieldStats(Object.assign({},sh,{rf:f}));if(f<=now.f||(nx.hard<=now.hard&&nx.max<=now.max)){toast('That rune would not improve your '+sh.n+' (Hardness '+now.hard+', '+now.max+' HP).');return;}
+  const old=sh.rit,one=Object.assign({},x,{q:1,loc:'pack',inv:false});sh.rf=f;sh.rit=one;if(Number(x.q)>1)x.q=Number(x.q)-1;else c.items.splice(i,1);if(old)c.items.push(old);
+  save();renderAll();toast(sh.n+': Hardness '+nx.hard+', '+nx.max+' HP.'+(old?' The old rune is back in your pack.':''));}
 function itemRow(x,i){
   const loc=x.loc||'pack',eq=x.k==='weapon'||x.k==='armor'||x.k==='shield',canInv=!x.t||x.t.indexOf('invested')>=0||x.inv;
   const q=Number(x.q)||0,bk=parseFloat(x.b)||0;
   const meta=[x.l?'Level '+x.l:'',x.k?title(x.k):'',x.pr!=null?money(x.pr/(x.per||1))+' each':'',(x.b!==''&&x.b!=null)?(bk===0?'negligible':bk<1?'Light (L)':bk+' Bulk'):'' ,x.r&&x.r!=='common'?title(x.r):''].filter(Boolean).join(' · ');
-  const act=eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):'';
+  const act=eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):runeTier(x)&&q>0?'<button class="btn sm" data-act="shield-rune" data-i="'+i+'">Put on shield</button>':'';
   return '<div class="itm"><div class="itm-h"><div class="nm"><b>'+esc(x.n||'Unnamed item')+'</b>'+(q!==1?' <span class="pill">×'+q+'</span>':'')+(x.inv?' <span class="pill ok">Invested</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+(x.u?'<small class="note-u">'+esc(x.u)+'</small>':'')+'</div>'+
     '<div class="qty"><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="-1" aria-label="One less">−</button><span class="qn">'+q+'</span><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="1" aria-label="One more">+</button></div>'+
     (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
@@ -840,20 +848,20 @@ function itemRow(x,i){
 
 function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
   const it=(c.items||[]).find(x=>x.k===kind&&x.n===nm);
-  if(it){it.loc='pack';if(kind==='shield')it.cur=cur.cur;return;}
+  if(it){it.loc='pack';if(kind==='shield'){it.cur=cur.cur;it.ru=Object.assign({},it.ru,{f:Number(cur.rf)||0});it.rit=cur.rit;}return;}
   const eq=(DATA.equipment&&DATA.equipment.items||[]).find(x=>x.k===kind&&x.n===nm);
   const rec=eq?{n:eq.n,id:eq.id,q:1,b:eq.b,k:eq.k,pr:eq.pr,per:eq.per,l:eq.l,r:eq.r,d:eq.d,t:eq.t,loc:'pack',inv:false,u:''}:{n:nm,q:1,b:'',k:kind,loc:'pack',inv:false,u:'',t:trList(cur.t)};
-  if(kind==='armor'){rec.ru={p:Number(cur.pot)||0,r:Number(cur.res)||0,pr:(cur.prn||[]).slice()};rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;rec.cur=cur.cur;}
+  if(kind==='armor'){rec.ru={p:Number(cur.pot)||0,r:Number(cur.res)||0,pr:(cur.prn||[]).slice()};rec.cat=cur.cat;rec.ac=cur.bonus;rec.dex=cur.dexCap===''?null:cur.dexCap;rec.chk=cur.chk;rec.spd=cur.spd;rec.str=cur.str===''?null:cur.str;}else{rec.ac=cur.bonus;rec.hard=cur.hardness;rec.hp=cur.hp;rec.cur=cur.cur;rec.ru={f:Number(cur.rf)||0};rec.rit=cur.rit;}
   (c.items=c.items||[]).push(rec);}
 function wearFromList(c,it){stashWorn(c,it.k);
   if(it.k==='armor'){const ru=it.ru||{};c.armor={n:it.n,cat:it.cat||'light',bonus:it.ac||0,pot:ru.p||0,res:ru.r||0,prn:(ru.pr||[]).slice(),dexCap:it.dex==null?'':it.dex,chk:it.chk||0,spd:it.spd||0,str:it.str==null?'':it.str,t:(it.t||[]).join(', '),on:{}};}
-  else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||'',t:(it.t||[]).join(', ')};
+  else c.shield={n:it.n,bonus:it.ac||2,hardness:it.hard||'',hp:it.hp||'',t:(it.t||[]).join(', '),rf:(it.ru&&it.ru.f)||0};
   const have=(c.items||[]).find(x=>x.k===it.k&&x.n===it.n);if(have)have.loc=it.k==='armor'?'worn':'held';
   else{addItem(c,it,false,1,true);const n=c.items[c.items.length-1];if(n)n.loc=it.k==='armor'?'worn':'held';}}
 
 function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
   const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
-  return '<div class="runes-row"><span class="tag">Property runes</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
+  return '<div class="runes-row"><span class="tag">'+(kind==='armor'?'Armor property runes':'Property runes')+'</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
 function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ru2===2)return;c.ru2=2;c.ruDone=true;const done=[];fillGroups(c,E);
   const nm=z=>String(z||'').toLowerCase().trim();
   const fill=(o,it,pk,sk,prk)=>{let ch=false;const p=it.ru.p||0,st=it.ru.s||0,r=it.ru.r||0;
@@ -866,10 +874,17 @@ function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if
 /* older characters: weapon groups, and item Bulk that an earlier version lost when armor or a shield was equipped */
 function fillGroups(c,E){const nm=z=>String(z||'').toLowerCase().trim();(c.weapons||[]).forEach(w=>{if(!w.grp){const it=E.find(x=>x.k==='weapon'&&nm(x.n)===nm(w.n));if(it&&it.grp)w.grp=it.grp;}});
   (c.items||[]).forEach(i=>{if(i.k==='shield'&&!i.id&&!(Number(i.b)>0)){const it=E.find(x=>x.k==='shield'&&nm(x.n)===nm(i.n));if(it){i.b=it.b;if(i.l==null)i.l=it.l;if(i.pr==null)i.pr=it.pr;if(!i.t)i.t=it.t;if(!i.id)i.id=it.id;}}});}
+const needRunes=c=>!!c&&(c.ru2!==2||!!(c.shield&&c.shield.n&&c.shield.rf==null));
+function shieldRunes(c){const sh=c.shield;if(!sh||!sh.n||sh.rf!=null)return;const it=DATA.equipment.items.find(x=>x.k==='shield'&&x.n.toLowerCase()===String(sh.n).toLowerCase().trim());
+  sh.rf=it&&it.ru&&it.ru.f&&String(it.hard)===String(sh.hardness)&&String(it.hp)===String(sh.hp)?it.ru.f:0;save();if(sh.rf){toast('Added the '+SHR[sh.rf][0].toLowerCase()+' reinforcing rune built into '+sh.n+'.');setTimeout(renderAll,0);}}
 let EQLOAD=false;
-function ensureRunes(c){if(!c||c.ru2===2)return;if(DATA.equipment){builtinRunes(c);return;}if(EQLOAD||!((c.weapons||[]).length||(c.armor&&c.armor.n)))return;EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}
+function ensureRunes(c){if(!needRunes(c))return;if(DATA.equipment){builtinRunes(c);shieldRunes(c);return;}if(EQLOAD||!((c.weapons||[]).length||(c.armor&&c.armor.n)||(c.shield&&c.shield.n)))return;EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;ensureRunes(cur());}).catch(()=>{EQLOAD=false;});}
+function shieldRuneRow(c,d){if(!c.shield.n)return '';const S=d.sh,f=S.f,gain=S.hard>S.h0||S.max>S.hp0;
+  const next=SHR.findIndex((r,i)=>i&&(r[3]>S.h0||r[4]>S.hp0)),nm=i=>SHR[i][0].toLowerCase();
+  const note=!S.hp0?'Set the shield\'s Hardness and HP under "Edit the numbers by hand" first.':!f?(next<0?'No reinforcing rune can improve this shield.':next>1?'The weakest rune that improves this shield is '+nm(next)+'.':''):gain?'Hardness '+S.h0+' → <b>'+S.hard+'</b>, HP '+S.hp0+' → <b>'+S.max+'</b>, broken at '+S.bt+'.':'<span class="warn-i">This rune does nothing here: it stops at Hardness '+SHR[f][3]+' and '+SHR[f][4]+' HP, and your shield already has '+S.h0+' and '+S.hp0+'.'+(next>0?' You need at least '+nm(next)+'.':'')+'</span>';
+  return '<div class="runes-row"><label class="tag" for="shrf">Reinforcing rune</label> '+sel('shield.rf',SHR.map((r,i)=>[i,r[0]]),f,'id="shrf" data-t="n" data-r="1" style="width:auto"')+(note?' <small>'+note+'</small>':'')+'</div>';}
 function pGear(c,d){
-  traitsReady();if(c.ru2!==2){if(DATA.equipment)builtinRunes(c);else if(!EQLOAD&&((c.weapons||[]).length||(c.armor&&c.armor.n))){EQLOAD=true;need('equipment').then(()=>{EQLOAD=false;if(tab==='gear')builtinRunes(cur());}).catch(()=>{EQLOAD=false;});}}
+  traitsReady();
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
     return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b><span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
@@ -889,15 +904,15 @@ function pGear(c,d){
   const ar=c.armor;
   return warns(d,'gear')+pDefenses(c,d)+'<section class="card"><h2>Armor and shield</h2><div class="grid">'+fld('Armor',inp('armor.n',ar.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="armor">Choose from the list</button><button class="btn sm" data-act="clear-armor">Unequip</button></span>')+
      fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+'</div>'+
-     '<div class="sum"><span class="pill">'+esc(ar.cat||'unarmored')+'</span>'+(Number(ar.bonus)?'<span class="pill">+'+Number(ar.bonus)+' AC</span>':'')+(ar.dexCap!==''&&ar.dexCap!=null?'<span class="pill">Dex cap +'+esc(ar.dexCap)+'</span>':'')+(Number(ar.chk)?'<span class="pill">check '+esc(ar.chk)+'</span>':'')+(Number(ar.spd)?'<span class="pill">speed '+esc(ar.spd)+'</span>':'')+(c.shield.n?'<span class="pill">shield +'+esc(c.shield.bonus)+' AC</span>':'')+'</div>'+
+     '<div class="sum"><span class="pill">'+esc(ar.cat||'unarmored')+'</span>'+(Number(ar.bonus)?'<span class="pill">+'+Number(ar.bonus)+' AC</span>':'')+(ar.dexCap!==''&&ar.dexCap!=null?'<span class="pill">Dex cap +'+esc(ar.dexCap)+'</span>':'')+(Number(ar.chk)?'<span class="pill">check '+esc(ar.chk)+'</span>':'')+(Number(ar.spd)?'<span class="pill">speed '+esc(ar.spd)+'</span>':'')+(c.shield.n?'<span class="pill">shield +'+esc(c.shield.bonus)+' AC</span>'+(d.sh.max?'<span class="pill">Hardness '+d.sh.hard+'</span><span class="pill">shield HP '+d.sh.max+'</span>':''):'')+'</div>'+
      (c.shield.n?'<div class="toolbar" style="margin:6px 0">'+shieldBtn(c,d)+'<small class="muted">Adds the shield bonus to your AC until you lower it, rest or start a new encounter.</small></div>':'')+
      '<details><summary>Edit the numbers by hand</summary><div class="grid" style="margin-top:8px">'+
      fld('Category',sel('armor.cat',[['unarmored','Unarmored'],['light','Light'],['medium','Medium'],['heavy','Heavy']],ar.cat,'data-r="1"'))+
      fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Potency rune',inp('armor.pot',ar.pot||0,{type:'number',n:1,r:1,min:0,max:3}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
      fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+fld('Resilient rune',sel('armor.res',[[0,'None'],[1,'Resilient (+1 saves)'],[2,'Greater (+2)'],[3,'Major (+3)']],ar.res||0,'data-t="n" data-r="1"'))+
-     fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness',inp('shield.hardness',c.shield.hardness))+fld('Shield HP',inp('shield.hp',c.shield.hp))+
+     fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness without rune',inp('shield.hardness',c.shield.hardness))+fld('Shield HP without rune',inp('shield.hp',c.shield.hp))+
      fld('Armor traits',inp('armor.t',ar.t||'',{ph:'comfort, flexible',r:1}))+fld('Shield traits',inp('shield.t',c.shield.t||'',{ph:'attached-to-shield',r:1}))+'</div></details>'+
-     '<div class="trw">'+runeList('armor',ar.prn,'armor',Number(ar.pot)||0,-1)+'</div>'+
+     '<div class="trw">'+runeList('armor',ar.prn,'armor',Number(ar.pot)||0,-1)+shieldRuneRow(c,d)+'</div>'+
     ((ar.t||c.shield.t)?'<div class="trw">'+(ar.t?'<div><span class="tag">Armor</span>'+trChips(ar.t)+trCond('armor',ar.on,ar.t,['bulwark'])+'</div>':'')+(c.shield.t?'<div><span class="tag">Shield</span>'+trChips(c.shield.t)+'</div>':'')+'</div>':'')+
     (trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).length?'<div class="note">Applied automatically from armor traits: '+trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).map(x=>x==='flexible'?'Flexible (no check penalty on Acrobatics and Athletics)':x==='noisy'?'Noisy (check penalty on Stealth even if your Strength is enough)':'Hindering (-5 Speed, minimum 5)').join('; ')+'.</div>':'')+
     '<div class="note">AC = 10 + Dex (up to the cap) + proficiency + item bonus. '+(ar.str!==''&&ar.str!=null?(d.strMet?'Your Strength meets the armor, so its check penalty is ignored and its Speed penalty is reduced by 5.':'Your Strength is below the armor requirement, so the check penalty and full Speed penalty apply.'):'')+'</div></section>'+
@@ -1119,7 +1134,7 @@ function pPlay(c,d){
   for(let r=1;r<=maxR;r++){const tot=slotsOf(c,d,r);if(!tot)continue;const used=Math.min(tot,Number(P.used[r])||0);
     slots+='<div class="slr"><b>Rank '+r+'</b> '+Array.from({length:tot},(_,i)=>'<button class="pip'+(i<tot-used?' on':'')+'" data-act="play-slot" data-r="'+r+'" data-n="'+(i+1)+'" aria-label="Rank '+r+' slot '+(i+1)+(i<tot-used?' available':' used')+'">●</button>').join('')+' <small class="muted">'+(tot-used)+' of '+tot+' left</small></div>';}
   const fo=fontOf(c,d);if(fo){const used=Math.min(fo,Number(P.used.font)||0);slots='<div class="slr"><b>Divine font</b> '+Array.from({length:fo},(_,i)=>'<button class="pip'+(i<fo-used?' on':'')+'" data-act="play-slot" data-r="font" data-n="'+(i+1)+'" aria-label="Divine font slot '+(i+1)+(i<fo-used?' available':' used')+'">✚</button>').join('')+' <small class="muted">'+(fo-used)+' of '+fo+' left, '+esc((c.sub||{})['Divine Font']||'heal or harm')+' at your highest rank</small></div>'+slots;}
-  const sh=d.sh,shield=c.shield&&c.shield.n?'<h3>Shield</h3><div class="toolbar"><b>'+esc(c.shield.n)+'</b><span>'+(sh.max?sh.cur+' / '+sh.max+' HP':'no HP set')+'</span><span class="muted">Hardness '+sh.hard+(sh.max?' · broken at '+sh.bt:'')+'</span>'+(sh.broken?'<span class="pill flaw">'+(sh.cur<=0?'Destroyed':'Broken')+'</span>':'')+shieldBtn(c,d)+'</div>'+
+  const sh=d.sh,shield=c.shield&&c.shield.n?'<h3>Shield</h3><div class="toolbar"><b>'+esc(c.shield.n)+'</b><span>'+(sh.max?sh.cur+' / '+sh.max+' HP':'no HP set')+'</span><span class="muted">'+(sh.f?SHR[sh.f][0]+' reinforcing · ':'')+'Hardness '+sh.hard+(sh.max?' · broken at '+sh.bt:'')+'</span>'+(sh.broken?'<span class="pill flaw">'+(sh.cur<=0?'Destroyed':'Broken')+'</span>':'')+shieldBtn(c,d)+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="play-block" title="Uses your reaction">Shield Block the amount above</button><button class="btn sm" data-act="play-repair">Repair the shield fully</button></div>':'';
   const dead=Math.max(1,4-condV(P,'doomed')),dy=condV(P,'dying');
   const conds=P.conds.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).map(x=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip">'+(cd?'<b><button type="button" class="tt in" data-tt="c:'+esc(x.id)+'" data-tl="'+esc(x.n)+'" aria-haspopup="dialog" aria-expanded="false">'+esc(x.n)+'</button></b>':'<b>'+esc(x.n)+'</b>')+(x.v!=null?' '+x.v+' <button data-act="play-cv" data-id="'+x.id+'" data-d="-1" aria-label="Lower">−</button><button data-act="play-cv" data-id="'+x.id+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="play-cdel" data-id="'+x.id+'" aria-label="Remove">×</button></span>';}).join('');
@@ -1199,7 +1214,7 @@ function sheetText(c,d){
   if(c.cast)L.push('Spell attack '+sga(d.spAtk)+' | Spell DC '+d.spDc);
   (c.spells||[]).length&&L.push('Spells: '+(c.spells||[]).map(s=>s.n+' ('+(s.rk?'R'+s.rk:'cantrip')+')').join(', '));
   (c.weapons||[]).forEach(w=>{const x=weaponCalc(c,d,w);L.push(w.n+' '+sga(x.atk)+' - '+x.dmg+(w.tr?' ('+w.tr+')':''));});
-  L.push('Armor: '+c.armor.n+(c.shield.n?' | Shield: '+c.shield.n:'')+' | Bulk '+d.bulk+(d.bulkL?'+'+d.bulkL+'L':''));
+  L.push('Armor: '+c.armor.n+(c.shield.n?' | Shield: '+c.shield.n+(d.sh.max?' (Hardness '+d.sh.hard+', HP '+d.sh.max+', BT '+d.sh.bt+')':''):'')+' | Bulk '+d.bulk+(d.bulkL?'+'+d.bulkL+'L':''));
   L.push('Gear: '+(c.items||[]).map(i=>i.n+(i.q>1?' x'+i.q:'')).join(', ')+' | '+c.coin.pp+' pp '+c.coin.gp+' gp '+c.coin.sp+' sp '+c.coin.cp+' cp');
   return L.join('\n');}
 function pSheet(c,d){
@@ -1378,7 +1393,7 @@ function equipItem(c,i){const x=c.items[i];if(!x)return;
   if(x.k==='armor')x.loc='worn';else if(x.k==='shield'||x.k==='weapon')x.loc='held';
   if(x.k==='armor'||x.k==='shield'){const was=x;stashWorn(c,x.k);was.loc=x.k==='armor'?'worn':'held';}
   if(x.k==='armor'){const ru=x.ru||{};c.armor={n:x.n,cat:x.cat||'light',bonus:x.ac||0,pot:ru.p||0,res:ru.r||0,prn:(ru.pr||[]).slice(),dexCap:x.dex==null?'':x.dex,chk:x.chk||0,spd:x.spd||0,str:x.str==null?'':x.str,t:(x.t||[]).join(', '),on:{}};}
-  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||'',t:(x.t||[]).join(', '),cur:x.cur};}
+  else if(x.k==='shield'){c.shield={n:x.n,bonus:x.ac||2,hardness:x.hard||'',hp:x.hp||'',t:(x.t||[]).join(', '),cur:x.cur,rf:(x.ru&&x.ru.f)||0,rit:x.rit};}
   else if(x.k==='weapon'){const tr=(x.t||[]).join(', ');const dm=derive(c).m,fin=x.rng?true:(x.t||[]).indexOf('finesse')>=0&&dm.dex>dm.str;
     const ru=x.ru||{};c.weapons.push({n:x.n,cat:x.cat||'simple',grp:x.grp||'',abil:fin?'dex':'str',rune:ru.p||0,strike:ru.s||0,pr:(ru.pr||[]).slice(),dmg:x.dmg||'',tr:tr,rng:x.rng||''});}
   save();renderAll();toast('Equipped '+x.n);}
@@ -1394,7 +1409,7 @@ function renderSel(){$('#charSel').innerHTML=db.chars.map(x=>'<option value="'+x
 function renderSide(){try{const c=cur(),d=derive(c);renderStrip(c,d);renderTabs(d);renderSel();}catch(e){console.error(e);}}
 function renderAll(){
   const c=cur();let d;
-  if(c.ru2!==2)setTimeout(()=>ensureRunes(c),0);
+  if(needRunes(c))setTimeout(()=>ensureRunes(c),0);
   try{d=derive(c);const a=document.activeElement,fp=a&&a.dataset?a.dataset.p:null;
     const pn=$('#panel'),ok=tab+'|'+c.id,was=pn.dataset.ok===ok?Array.from(pn.querySelectorAll('details')).map(x=>x.open):[];
     renderStrip(c,d);renderTabs(d);renderSel();pn.innerHTML=backupBanner()+PANELS[tab](c,d);pn.dataset.ok=ok;
@@ -1463,7 +1478,7 @@ function buildPdf(jsPDF,c,d){
   if((c.weapons||[]).length){head('Weapons');c.weapons.forEach(w=>{const x=weaponCalc(c,d,w);para(w.n+'   '+sga(x.atk)+'   '+x.dmg+(w.tr?'   ('+w.tr+')':''));});}
   // gear
   head('Gear');
-  para('Armor: '+(c.armor.n||'none')+(c.shield.n?'   Shield: '+c.shield.n:'')+'   Bulk carried: '+d.bulk+(d.bulkL?' + '+d.bulkL+'L':'')+' (encumbered above '+d.enc+')');
+  para('Armor: '+(c.armor.n||'none')+(c.shield.n?'   Shield: '+c.shield.n+(d.sh.max?' (Hardness '+d.sh.hard+', HP '+d.sh.max+')':''):'')+'   Bulk carried: '+d.bulk+(d.bulkL?' + '+d.bulkL+'L':'')+' (encumbered above '+d.enc+')');
   para('Invested items: '+d.inv+' / 10',{s:9});
   const own=(c.items||[]).filter(i=>(i.loc||'pack')!=='left');
   if(own.length)cols(own.map(i=>i.n+(i.q>1?' x'+i.q:'')+(i.b?'  ['+(Number(i.b)<1?'L':i.b)+']':'')+(i.loc==='worn'?' (worn)':i.loc==='held'?' (held)':'')+(i.inv?' (inv.)':'')),2);
@@ -1616,6 +1631,7 @@ document.addEventListener('click',e=>{
   else if(act==='clear-armor'){stashWorn(c,'armor');c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:'',t:'',on:{}};}
   else if(act==='clear-shield'){stashWorn(c,'shield');c.shield={n:'',bonus:2,hardness:'',hp:'',t:''};}
   else if(act==='equip'){equipItem(c,i);return;}
+  else if(act==='shield-rune'){putShieldRune(c,i);return;}
   else if(act==='del-spell'){c.spells.splice(i,1);}
   else if(act==='add-pet'){c.pets=(c.pets||[]).concat([normPet({k:b.dataset.k||'Animal companion'})]);}
   else if(act==='del-pet'){c.pets.splice(i,1);}
@@ -1678,6 +1694,6 @@ function boot(){
     if(!x){toast('That share link is damaged.');return;}if(confirm('Import "'+(x.name||'a character')+'" from this share link?')){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;save();renderAll();toast('Imported '+(c.name||'character'));}});}}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
-window.__hb={derive,weaponCalc,blank,classDefaults,slotsOf,fistOf,focusMax,acCalc,prereqEval,featNames,cur,db:()=>db,DATA,IDX};
+window.__hb={derive,shieldStats,SHR,weaponCalc,blank,classDefaults,slotsOf,fistOf,focusMax,acCalc,prereqEval,featNames,cur,db:()=>db,DATA,IDX};
 })();
 </script>
