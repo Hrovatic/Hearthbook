@@ -61,3 +61,4 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Shield HP with Shield Block, recovery checks, and conditions such as Prone, Off-Guard and Fatigued applied to your numbers
 - Animal companions can be worked out again for a new level or stage
 - Hover, tap or tab to any trait or condition tag to see what it means
+- Reinforcing runes on shields, with their Hardness and HP caps, including shields that have one built in
