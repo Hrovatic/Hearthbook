@@ -60,3 +60,4 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Spell slots from the class tables, divine font, and a focus pool that follows your focus spells
 - Shield HP with Shield Block, recovery checks, and conditions such as Prone, Off-Guard and Fatigued applied to your numbers
 - Animal companions can be worked out again for a new level or stage
+- Hover, tap or tab to any trait or condition tag to see what it means
