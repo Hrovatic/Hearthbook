@@ -839,6 +839,8 @@ function putShieldRune(c,i){const x=c.items[i],f=runeTier(x),sh=c.shield;if(!sh|
   const now=shieldStats(sh),nx=shieldStats(Object.assign({},sh,{rf:f}));if(f<=now.f||(nx.hard<=now.hard&&nx.max<=now.max)){toast('That rune would not improve your '+sh.n+' (Hardness '+now.hard+', '+now.max+' HP).');return;}
   const old=sh.rit,one=Object.assign({},x,{q:1,loc:'pack',inv:false});sh.rf=f;sh.rit=one;if(Number(x.q)>1)x.q=Number(x.q)-1;else c.items.splice(i,1);if(old)c.items.push(old);
   save();renderAll();toast(sh.n+': Hardness '+nx.hard+', '+nx.max+' HP.'+(old?' The old rune is back in your pack.':''));}
+/* items keep a copy of their text; show the current text from the data once it is loaded */
+let EQID=null;function itemText(x){const E=DATA.equipment&&DATA.equipment.items;if(!E||!x.id)return x.d;if(!EQID){EQID={};E.forEach(y=>{EQID[y.id]=y;});}const y=EQID[x.id];return y&&y.n===x.n?y.d:x.d;}
 function itemRow(x,i){
   const loc=x.loc||'pack',eq=x.k==='weapon'||x.k==='armor'||x.k==='shield',canInv=!x.t||x.t.indexOf('invested')>=0||x.inv;
   const q=Number(x.q)||0,bk=parseFloat(x.b)||0;
@@ -849,7 +851,7 @@ function itemRow(x,i){
     (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
     '<details class="itm-d"><summary>Details and edit</summary><div class="rowx">'+fld('Name',inp('items.'+i+'.n',x.n,{ph:'Item'}))+fld('Quantity',inp('items.'+i+'.q',x.q,{type:'number',n:1,min:0,r:1}))+fld('Bulk (each)',inp('items.'+i+'.b',x.b,{type:'number',n:1,min:0,step:'0.1',r:1}))+fld('Where',sel('items.'+i+'.loc',LOCS,loc))+'</div>'+
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
-    '<div class="itm-n">'+fld('Uses, charges, notes',inp('items.'+i+'.u',x.u||'',{ph:'e.g. 3/5 charges'}))+'</div>'+(x.t&&x.t.length?trChips(x.t):'')+(x.d?descBlock(x.d,x.n):'')+
+    '<div class="itm-n">'+fld('Uses, charges, notes',inp('items.'+i+'.u',x.u||'',{ph:'e.g. 3/5 charges'}))+'</div>'+(x.t&&x.t.length?trChips(x.t):'')+(x.d?descBlock(itemText(x),x.n):'')+
     '<div class="toolbar" style="margin-top:8px"><button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove item</button></div></details></div>';}
 
 function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
