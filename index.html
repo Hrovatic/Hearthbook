@@ -839,13 +839,42 @@ function putShieldRune(c,i){const x=c.items[i],f=runeTier(x),sh=c.shield;if(!sh|
   const now=shieldStats(sh),nx=shieldStats(Object.assign({},sh,{rf:f}));if(f<=now.f||(nx.hard<=now.hard&&nx.max<=now.max)){toast('That rune would not improve your '+sh.n+' (Hardness '+now.hard+', '+now.max+' HP).');return;}
   const old=sh.rit,one=Object.assign({},x,{q:1,loc:'pack',inv:false});sh.rf=f;sh.rit=one;if(Number(x.q)>1)x.q=Number(x.q)-1;else c.items.splice(i,1);if(old)c.items.push(old);
   save();renderAll();toast(sh.n+': Hardness '+nx.hard+', '+nx.max+' HP.'+(old?' The old rune is back in your pack.':''));}
+/* barding (Player Core pg. 295): worn by an animal, kept on the creature (p.bard) while worn, so it does not count toward your Bulk */
+const isBard=x=>!!x&&(/-barding$/.test(x.cat||'')||x.id==='barding-saddle');
+const canBard=p=>p.k==='Animal companion'||p.k==='Mount';
+const BSAD={ac:3,dex:3,chk:-3,spd:-10,str:5,cat:'heavy-barding'};
+const bardSize=x=>/\(Large\)/.test(x.n||'')?'Large':/^(light|heavy)-barding/.test(x.id||'')?'Small or Medium':'';
+const bardFits=(x,p)=>{const z=bardSize(x),q=String(p.sz||'').trim();return !z||!q||(z==='Large'?/^large$/i.test(q):/^(tiny|small|medium)$/i.test(q));};
+function bardStats(p){const b=p.bard;if(!b)return null;const sad=b.id==='barding-saddle',s=sad?BSAD:b,on=!sad||!!b.open,ab=p.ab||{},has=v=>v!==''&&v!=null;
+  const base=has(p.ac)?Number(p.ac):null;if(!on)return {on,sad,ac:base,base,spd:p.spd||'',chk:0,sp:0,lost:0,exp:false,strOk:true,s};
+  const g=guessAc(p),exp=!!(g&&/\+$/.test(g.gs||'')&&/^(Ambusher|Daredevil)$/.test(g.sp||''));/* these raise unarmored defense only; barding stays trained */
+  const lost=has(ab.dex)?Math.max(0,Number(ab.dex)-Number(s.dex)):0,strOk=s.str==null||(has(ab.str)&&Number(ab.str)>=Number(s.str));
+  const sp=Math.min(0,(Number(s.spd)||0)+(strOk?5:0));
+  return {on,sad,s,base,lost,exp,strOk,sp,chk:strOk?0:Number(s.chk)||0,ac:base==null?null:base+(Number(s.ac)||0)-lost-(exp?2:0),
+    spd:String(p.spd||'').replace(/(^|,\s*)([a-z ]*)(\d+)/gi,(m,a,w,n)=>a+w+(Number(n)?Math.max(5,Number(n)+sp):0))};}
+function bardOff(c,p){const b=p.bard;if(!b)return;p.bard=null;const ex=(c.items||[]).find(x=>x.id===b.id&&x.n===b.n);if(ex)ex.q=(Number(ex.q)||0)+1;else (c.items=c.items||[]).push(Object.assign({},b,{q:1,loc:'pack',open:false}));}
+function bardOn(c,p,j){const x=c.items[j];if(!p||!x||!(Number(x.q)>0))return false;const one=Object.assign({},x,{q:1,loc:'pack',inv:false});
+  if(Number(x.q)>1)x.q=Number(x.q)-1;else{c.items.splice(j,1);if(c.armor&&c.armor.n===x.n)c.armor=Object.assign({},blank().armor);}
+  bardOff(c,p);p.bard=one;return true;}
+function bardCard(c,p,i){if(!canBard(p)&&!p.bard)return '';const b=p.bard,B=bardStats(p),nm=p.n||'the companion';let h='<h3>Barding</h3>';
+  const own=(c.items||[]).map((x,j)=>isBard(x)&&Number(x.q)>0?'<button class="btn sm" data-act="bard-on" data-i="'+i+'" data-j="'+j+'">Put on '+esc(x.n)+'</button>':'').join('');
+  if(!b)return h+'<p class="muted" style="margin:0 0 6px">Not wearing any.</p><div class="toolbar">'+own+'<button class="btn sm primary" data-act="bard-pick" data-i="'+i+'">Choose barding</button></div>';
+  const heavy=B.s.cat==='heavy-barding';
+  h+='<div class="sum"><b>'+esc(b.n)+'</b>'+(B.on?'<span class="pill ok">AC '+(B.ac==null?'?':B.ac)+'</span>'+(B.spd?'<span class="pill">Speed '+esc(B.spd)+'</span>':'')+(B.chk?'<span class="pill flaw">check '+B.chk+'</span>':''):'<span class="pill">Folded as a saddle</span>')+'</div>';
+  if(B.on)h+='<p class="muted" style="margin:4px 0"><small>'+(B.base==null?'Enter its AC without barding below. ':'AC '+B.base+' without barding, +'+B.s.ac+' from barding'+(B.lost?', −'+B.lost+' from the Dex cap of +'+B.s.dex:'')+(B.exp?', −2 because its expert rank covers unarmored defense only':'')+'. ')+
+    (B.strOk?'Its Strength is enough for this barding (+'+B.s.str+'), so there is no check penalty and the Speed penalty is '+(B.sp?'only '+B.sp+' feet':'gone')+'.':'It needs Strength +'+B.s.str+' to avoid the penalties: '+B.sp+' feet to all Speeds and '+B.chk+' to Strength and Dexterity skill checks (not attacks, Grapple, Shove or Trip).')+'</small></p>';
+  if(B.on&&B.ac!=null&&B.ac<=B.base)h+='<div class="warn">'+esc(nm)+' gets no better AC from this barding.</div>';
+  if(!bardFits(b,p))h+='<div class="warn">This barding is for a '+bardSize(b)+' animal, but '+esc(nm)+' is '+esc(p.sz)+'.</div>';
+  if(heavy&&!(p.src&&p.src.t==='ac')&&!guessAc(p))h+='<p class="muted" style="margin:4px 0"><small>Only combat-trained animals are trained in heavy barding.</small></p>';
+  return h+'<div class="toolbar">'+(B.sad?'<button class="btn sm" data-act="bard-fold" data-i="'+i+'">'+(b.open?'Fold back into a saddle':'Unfold into barding')+'</button>':'')+'<button class="btn sm" data-act="bard-off" data-i="'+i+'">Take off</button><button class="btn sm" data-act="bard-pick" data-i="'+i+'">Choose other barding</button></div>'+
+    (b.d?descBlock(itemText(b),b.n):'');}
 /* items keep a copy of their text; show the current text from the data once it is loaded */
 let EQID=null;function itemText(x){const E=DATA.equipment&&DATA.equipment.items;if(!E||!x.id)return x.d;if(!EQID){EQID={};E.forEach(y=>{EQID[y.id]=y;});}const y=EQID[x.id];return y&&y.n===x.n?y.d:x.d;}
 function itemRow(x,i){
   const loc=x.loc||'pack',eq=x.k==='weapon'||x.k==='armor'||x.k==='shield',canInv=!x.t||x.t.indexOf('invested')>=0||x.inv;
   const q=Number(x.q)||0,bk=parseFloat(x.b)||0;
   const meta=[x.l?'Level '+x.l:'',x.k?title(x.k):'',x.pr!=null?money(x.pr/(x.per||1))+' each':'',(x.b!==''&&x.b!=null)?(bk===0?'negligible':bk<1?'Light (L)':bk+' Bulk'):'' ,x.r&&x.r!=='common'?title(x.r):''].filter(Boolean).join(' · ');
-  const act=eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):runeTier(x)&&q>0?'<button class="btn sm" data-act="shield-rune" data-i="'+i+'">Put on shield</button>':'';
+  const act=isBard(x)?(q>0?(cur().pets||[]).map((p,pi)=>canBard(p)?'<button class="btn sm" data-act="bard-on" data-i="'+pi+'" data-j="'+i+'">Put on '+esc(p.n||'companion')+'</button>':'').join(''):''):eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):runeTier(x)&&q>0?'<button class="btn sm" data-act="shield-rune" data-i="'+i+'">Put on shield</button>':'';
   return '<div class="itm"><div class="itm-h"><div class="nm"><b>'+esc(x.n||'Unnamed item')+'</b>'+(q!==1?' <span class="pill">×'+q+'</span>':'')+(x.inv?' <span class="pill ok">Invested</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+(x.u?'<small class="note-u">'+esc(x.u)+'</small>':'')+'</div>'+
     '<div class="qty"><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="-1" aria-label="One less">−</button><span class="qn">'+q+'</span><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="1" aria-label="One more">+</button></div>'+
     (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
@@ -957,9 +986,9 @@ function petCard(c,d,p,i){
   return '<section class="card pet"><div class="pet-h"><div class="grid" style="flex:1">'+fld('Name',inp(pre+'n',p.n,{r:0}))+fld('Kind',sel(pre+'k',['Animal companion','Familiar','Eidolon','Mount','Other'].map(x=>[x,x]),p.k))+fld('Level',inp(pre+'lvl',p.lvl,{ph:'Level '+d.lvl}))+fld('Size',inp(pre+'sz',p.sz,{ph:'Medium'}))+'</div>'+
     '<button class="btn sm danger" data-act="del-pet" data-i="'+i+'">Remove creature</button></div>'+
     acBar(c,d,p,i)+'<h3>Hit points</h3><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+(mx||'?')+(Number(p.tmp)?' <span class="pill">+'+p.tmp+' temp</span>':'')+'</div></div>'+
-    '<div class="toolbar" style="margin-top:8px"><input id="pdm'+i+'" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="pet-dmg" data-i="'+i+'">Damage</button><button class="btn sm" data-act="pet-heal" data-i="'+i+'">Heal</button><button class="btn sm" data-act="pet-temp" data-i="'+i+'">Set temp HP</button><button class="btn sm" data-act="pet-full" data-i="'+i+'">Full HP</button></div>'+
-    '<h3>Attributes</h3><div class="abrow">'+ABK.map(k=>'<label class="abx"><span>'+AS[k]+'</span>'+inp(pre+'ab.'+k,(p.ab||{})[k]==null?'':p.ab[k],{type:'number',n:1,r:0,ph:'–'})+'</label>').join('')+'</div><p class="muted" style="margin:4px 0 0"><small>Modifiers, as in a stat block. Edit them if your GM or an item changes them.</small></p>'+
-    '<h3>Statistics</h3><div class="grid">'+fld('Max HP',inp(pre+'hpMax',p.hpMax,{type:'number',n:1,min:0,r:1}))+fld('AC',inp(pre+'ac',p.ac,{type:'number',n:1}))+fld('Perception',inp(pre+'per',p.per,{type:'number',n:1}))+fld('Fortitude',inp(pre+'fort',p.fort,{type:'number',n:1}))+fld('Reflex',inp(pre+'ref',p.ref,{type:'number',n:1}))+fld('Will',inp(pre+'will',p.will,{type:'number',n:1}))+fld('Speed',inp(pre+'spd',p.spd,{ph:'25 feet, fly 40'}))+fld('Senses',inp(pre+'sn',p.sn,{ph:'low-light vision'}))+'</div>'+
+    '<div class="toolbar" style="margin-top:8px"><input id="pdm'+i+'" type="number" min="0" placeholder="amount" style="width:100px"><button class="btn sm danger" data-act="pet-dmg" data-i="'+i+'">Damage</button><button class="btn sm" data-act="pet-heal" data-i="'+i+'">Heal</button><button class="btn sm" data-act="pet-temp" data-i="'+i+'">Set temp HP</button><button class="btn sm" data-act="pet-full" data-i="'+i+'">Full HP</button></div>'+bardCard(c,p,i)+
+    '<h3>Attributes</h3><div class="abrow">'+ABK.map(k=>'<label class="abx"><span>'+AS[k]+'</span>'+inp(pre+'ab.'+k,(p.ab||{})[k]==null?'':p.ab[k],{type:'number',n:1,r:p.bard?1:0,ph:'–'})+'</label>').join('')+'</div><p class="muted" style="margin:4px 0 0"><small>Modifiers, as in a stat block. Edit them if your GM or an item changes them.</small></p>'+
+    '<h3>Statistics</h3><div class="grid">'+fld('Max HP',inp(pre+'hpMax',p.hpMax,{type:'number',n:1,min:0,r:1}))+fld(p.bard?'AC without barding':'AC',inp(pre+'ac',p.ac,{type:'number',n:1,r:p.bard?1:0}))+fld('Perception',inp(pre+'per',p.per,{type:'number',n:1}))+fld('Fortitude',inp(pre+'fort',p.fort,{type:'number',n:1}))+fld('Reflex',inp(pre+'ref',p.ref,{type:'number',n:1}))+fld('Will',inp(pre+'will',p.will,{type:'number',n:1}))+fld(p.bard?'Speed without barding':'Speed',inp(pre+'spd',p.spd,{ph:'25 feet, fly 40',r:p.bard?1:0}))+fld('Senses',inp(pre+'sn',p.sn,{ph:'low-light vision'}))+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><span class="tag">Quick checks</span>'+chk+'</div>'+
     '<h3>Turn tracker</h3><div class="toolbar"><div class="pips" role="group" aria-label="Actions this turn">'+pips+'</div><button class="btn sm" data-act="pet-newturn" data-i="'+i+'">New turn</button></div>'+
     '<h3>Conditions</h3><div class="chips">'+(conds||'<span class="muted">None.</span>')+'</div><div class="toolbar" style="margin-top:8px"><select id="cs'+i+'" style="width:auto;max-width:220px">'+CD.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(x=>'<option value="'+x.id+'">'+esc(x.n)+(x.v?' (valued)':'')+'</option>').join('')+'</select><button class="btn sm" data-act="pet-addcond" data-i="'+i+'">Add condition</button></div>'+
@@ -1056,7 +1085,7 @@ function addAnimalCompanion(c,it,L,gs,sp){
   if(k.ab)acts.push({n:it.am.n+' (Advanced Maneuver)',a:costKey(it.am.a),d:it.am.d+(it.am.t.length?' Traits: '+it.am.t.join(', ')+'.':'')});
   if(it.sa)acts.push({n:'Special',a:'p',d:it.sa});
   if(spz&&sp&&S[sp])acts.push({n:'Specialization: '+sp,a:'p',d:S[sp]});
-  const note='Worked out from the Player Core animal companion rules for level '+L+', '+(AC_ST.find(x=>x[0]===gs)||[0,gs])[1].toLowerCase()+(spz&&sp?' ('+sp+')':'')+': HP '+it.hp+' + (6 + Con) per level, proficiency = level + rank bonus, AC = 10 + Dex + unarmored. Attacks add Str to damage (finesse attacks use the better of Str and Dex to hit). Not included: item bonuses (only Speed and AC items apply, max +3 AC), barding, and Speed changes from Racer. Skills: '+k.sk.map(x=>x.n+' '+sga(x.mod)).join(', ')+'. Attributes: '+Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')+'. Source: '+it.s+'.';
+  const note='Worked out from the Player Core animal companion rules for level '+L+', '+(AC_ST.find(x=>x[0]===gs)||[0,gs])[1].toLowerCase()+(spz&&sp?' ('+sp+')':'')+': HP '+it.hp+' + (6 + Con) per level, proficiency = level + rank bonus, AC = 10 + Dex + unarmored. Attacks add Str to damage (finesse attacks use the better of Str and Dex to hit). Not included: item bonuses (only Speed and AC items apply, max +3 AC) and Speed changes from Racer. Barding has its own section. Skills: '+k.sk.map(x=>x.n+' '+sga(x.mod)).join(', ')+'. Attributes: '+Object.keys(k.m).map(x=>AS[x]+' '+sgn(k.m[x])).join(', ')+'. Source: '+it.s+'.';
   const pet=normPet({n:it.n,k:'Animal companion',lvl:String(L),sz:k.sz,hp:k.hp,ac:k.ac,per:k.per,fort:k.fort,ref:k.ref,will:k.will,spd:it.sp,sn:it.sn,strikes:k.strikes,acts,nt:note,ab:Object.assign({},k.m),src:{t:'ac',id:it.id||it.n,gs,sp:spz?sp:''}});
   c.pets=(c.pets||[]).concat([pet]);}
 function addCreature(c,it){
@@ -1321,6 +1350,7 @@ function pkFilter(){
       const cant=it.t.indexOf('cantrip')>=0;
       if(PK.rank==='0'){if(!cant)continue;}else if(PK.rank!=='any'){if(cant||it.rk!==Number(PK.rank))continue;}
     }else if(m==='item'){
+      if(PK.spec.bard!=null){const bp=cur().pets[PK.spec.bard];if(!isBard(it)||(bp&&!bardFits(it,bp)))continue;}else if(PK.spec.wear&&isBard(it))continue;
       if(PK.ik&&it.k!==PK.ik)continue;if(it.l>Number(PK.il))continue;if(PK.ir&&it.r!==PK.ir)continue;if(PK.ip&&it.pr/(it.per||1)>Number(PK.ip)*100)continue;
     }else if(m==='ability'){
       if(PK.ab==='gen'&&['basic','skill','exploration'].indexOf(it.c)<0)continue;
@@ -1338,7 +1368,7 @@ function pkRow(it,i){
     body=spellDesc(it);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else if(m==='item'){const st=it.k==='weapon'?(' · '+esc(it.dmg||'')+' '+esc(it.cat||'')+(it.grp?' · '+esc(title(it.grp)):'')):it.k==='armor'?(' · '+esc(it.cat)+' AC +'+it.ac+', Dex cap '+it.dex+', check '+it.chk+', Speed '+it.spd+', Str '+(it.str==null?'-':it.str)):it.k==='shield'?(' · AC +'+it.ac+', Hardness '+it.hard+', HP '+it.hp):'';
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
-    body=descBlock(it.d,it.n);btn=PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
+    body=descBlock(it.d,it.n);btn=PK.spec.bard!=null?'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Put on</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy and put on</button></div>':PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
   else if(m==='rune'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+' · '+money(it.pr)+(it.x?' · extra '+esc(it.x)+' damage':'')+(it.fx?' · '+it.fx.map(e=>sga(e[1])+' '+e[0]).join(', '):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else if(m==='creature'&&PK.ck==='ac'){const lv=Number(PK.spec.lvl)||1;
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(it.s)+' · '+esc(it.sz)+' · '+esc(it.sk)+'</span>';body='<details><summary>Stat block</summary>'+acBlock(it)+'</details>';
@@ -1581,6 +1611,7 @@ $('#pk').addEventListener('click',e=>{
   const b=e.target.closest('[data-pkpick]');if(!b||!PK)return;const it=PK.list[Number(b.dataset.pkpick)];const c=cur(),s=PK.spec;
   if(PK.mode==='feat')pickFeat(it,s);
   else if(PK.mode==='spell'){c.spells.push({id:it.id,k:it.k,t:it.t,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
+  else if(PK.mode==='item'&&s.bard!=null){const p=c.pets[s.bard];if(!p||!addItem(c,it,b.dataset.buy==='1',1,true))return;if(bardOn(c,p,c.items.findIndex(x=>x.id===it.id&&x.n===it.n)))toast((p.n||'Companion')+' is now wearing '+it.n+'.');save();closePk();renderAll();}
   else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
   else if(PK.mode==='rune'){if(s.kind==='weapon'){const w=c.weapons[s.wi];if(w){w.pr=(w.pr||[]).concat([it.n]);}}else{c.armor.prn=(c.armor.prn||[]).concat([it.n]);}save();closePk();renderAll();toast('Added '+it.n+' rune');}
@@ -1667,7 +1698,11 @@ document.addEventListener('click',e=>{
   else if(act==='shield-rune'){putShieldRune(c,i);return;}
   else if(act==='del-spell'){c.spells.splice(i,1);}
   else if(act==='add-pet'){c.pets=(c.pets||[]).concat([normPet({k:b.dataset.k||'Animal companion'})]);}
-  else if(act==='del-pet'){c.pets.splice(i,1);}
+  else if(act==='del-pet'){bardOff(c,c.pets[i]);c.pets.splice(i,1);}
+  else if(act==='bard-pick'){openPk('item',{bard:i},'equipment','Barding for '+(c.pets[i].n||'your companion')+' (you have '+money(coinCp(c.coin))+')');return;}
+  else if(act==='bard-on'){const x=c.items[parseInt(b.dataset.j,10)],nm=x&&x.n;if(bardOn(c,c.pets[i],parseInt(b.dataset.j,10)))toast((c.pets[i].n||'Companion')+' is now wearing '+nm+'.');}
+  else if(act==='bard-off'){const x=c.pets[i].bard;bardOff(c,c.pets[i]);if(x)toast(x.n+' is back in your pack.');}
+  else if(act==='bard-fold'){const x=c.pets[i].bard;if(x)x.open=!x.open;}
   else if(act==='pets-newturn'){c.pets.forEach(q=>{q.turn={a:3,r:1};});}
   else if(act==='pet-relevel'){const v=k=>($('#rl-'+k+i)||{}).value||'';if(!v('id')){toast('Choose the companion type first.');return;}acRelevel(c,i,v('id'),v('gs'),v('sp'),d.lvl);toast((c.pets[i].n||'Companion')+' is now worked out for level '+d.lvl+'.');}
   else if(act==='pet-newturn'){c.pets[i].turn={a:3,r:1};}
