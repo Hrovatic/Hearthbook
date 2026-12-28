@@ -155,7 +155,13 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .itm-h .qty{display:flex;gap:4px;align-items:center}
 .acts{display:grid;gap:6px}.ax{border:1px solid var(--line);border-radius:4px;padding:8px 10px;background:var(--surface2)}.ax.dim{opacity:.65}.ax[hidden]{display:none}.ax .ah{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ax .grow{flex:1}.ax .cost{min-width:2.4em;font-weight:700;color:var(--accent,#9a5b2e)}.ax .amod b{font-size:1.1rem}.ax details{margin-top:4px}.ax .desc{white-space:pre-wrap}.seg{display:flex;gap:6px;flex-wrap:wrap}
 .abrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:520px}.abx{display:grid;gap:2px;text-align:center}.abx span{font-weight:700;font-size:.8rem;color:var(--muted)}.abx input{width:100%;text-align:center;font-size:1.1rem;font-weight:700;padding:8px 4px;-moz-appearance:textfield}.abx input::-webkit-outer-spin-button,.abx input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}@media(max-width:480px){.abrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.itm-h .qn{min-width:26px;text-align:center;font-weight:700}.itm-h .nm b{font-size:1.02rem}.itm-h .nm .pill{justify-self:start}.warn{border-left:3px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:7px 10px;margin:8px 0;font-size:.9rem}.slr .pip+.pip{margin-left:4px}.stats .stat b small{display:inline;white-space:nowrap}.itm-h .nm small{display:block;color:var(--muted)}.itm-h .nm .note-u{font-style:italic}.itm-d{margin-top:4px}.itm-d>summary{font-size:.85rem;cursor:pointer;color:var(--muted)}.itm .pill.ok{background:#1f6f43;color:#fff}
+.itm-h .qn{min-width:26px;text-align:center;font-weight:700}.itm-h .nm b{font-size:1.02rem}.tt{font:inherit;cursor:help;text-align:left;-webkit-tap-highlight-color:transparent}.tt.pill,.tt.tr{font-family:inherit}
+.tt.pill{font-size:.7rem;font-weight:700;letter-spacing:.07em}.tt.tr{background:var(--trait);color:var(--trait-ink);border:1px solid var(--gold);padding:1px 8px;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em}
+.tt.in{border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}.tt:hover,.tt[aria-expanded=true]{filter:brightness(1.18)}.tt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ttp{position:fixed;z-index:70;width:max-content;max-width:min(380px,calc(100vw - 24px));max-height:min(46vh,360px);overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-top:3px solid var(--accent);border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px 14px 12px;font-size:.95rem;line-height:1.45}#ttp[hidden]{display:none}
+#ttp h4{margin:0 0 4px;font:700 1.02rem/1.2 var(--display);color:var(--accent)}#ttp h4 small{font:400 .78rem var(--body);color:var(--muted);margin-left:6px}#ttp p{margin:0 0 6px;white-space:pre-line}#ttp a{font-size:.85rem}
+@media(pointer:coarse){.tt.pill,.tt.tr{padding:4px 9px;margin-bottom:5px}}
+.itm-h .nm .pill{justify-self:start}.warn{border-left:3px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:7px 10px;margin:8px 0;font-size:.9rem}.slr .pip+.pip{margin-left:4px}.stats .stat b small{display:inline;white-space:nowrap}.itm-h .nm small{display:block;color:var(--muted)}.itm-h .nm .note-u{font-style:italic}.itm-d{margin-top:4px}.itm-d>summary{font-size:.85rem;cursor:pointer;color:var(--muted)}.itm .pill.ok{background:#1f6f43;color:#fff}
 .itm-n{margin-top:6px}
 .lg-row{padding:4px 0;border-bottom:1px dashed var(--line)} .lg-row:last-child{border:0}
 .nat{font-weight:700;color:var(--ok)} .nat.bad{color:var(--bad)}
@@ -169,7 +175,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 .pip.rx{font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--gold);border-radius:3px;padding:2px 4px 2px 8px}
-.chip button{border:0;background:none;cursor:pointer;color:var(--accent);font-weight:700;padding:0 5px;font-size:1rem}
+.chip button:not(.tt){border:0;background:none;cursor:pointer;color:var(--accent);font-weight:700;padding:0 5px;font-size:1rem}
 .act{border-bottom:1px solid var(--line);padding:8px 0}
 .act-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .act-h .nm{flex:1 1 200px;min-width:0}
@@ -209,6 +215,7 @@ footer::before{content:"";display:block;height:14px;background:var(--div) center
 </div>
 <div id="pk" class="pk" hidden></div>
 <div id="toast" class="toast" hidden></div>
+<div id="ttp" role="dialog" aria-label="Explanation" hidden></div>
 
 <script>
 (function(){
@@ -474,8 +481,11 @@ function traitsReady(){const R=!!(DATA.companion&&DATA.companion.traits);if(!R&&
 const TR_COND={sweep:['Sweep: attacked a different target this turn','+1 circumstance to attack'],backswing:['Backswing: your last attack this turn missed','+1 circumstance to attack'],
   twin:['Twin: already attacked with a twin weapon of the same type this turn','+ damage equal to the number of dice'],backstabber:['Backstabber: target is off-guard','+1 precision damage'],
   parry:['Parry: weapon held defensively (Parry action)','+1 circumstance to AC'],bulwark:['Bulwark: Reflex save against a damaging effect','+3 instead of Dex on that save']};
-function trChips(list){const T=(DATA.companion&&DATA.companion.traits)||{};const L=trList(list);if(!L.length)return '';
-  return '<div class="trs">'+L.map(raw=>{const s=trSlug(raw),t=T[s]||T[trBase(s)];return t?'<details class="tr"><summary>'+esc(t[0])+'</summary><div class="desc">'+esc(t[1])+'</div></details>':'<span class="tr plain">'+esc(raw)+'</span>';}).join('')+'</div>';}
+/* a tag that explains itself: hover or focus shows the popup, click or tap pins it. kind 'c' = condition, otherwise a trait */
+const ttTag=(raw,cls,kind)=>'<button type="button" class="tt '+(cls||'pill')+'" data-tt="'+(kind||'t')+':'+esc(trSlug(raw))+'" data-tl="'+esc(title(raw))+'" aria-haspopup="dialog" aria-expanded="false">'+esc(title(raw))+'</button>';
+const ttTags=list=>(list||[]).map(t=>ttTag(t)).join('');
+const ttInline=list=>(list||[]).map(t=>ttTag(t,'in')).join(', ');
+function trChips(list){const L=trList(list);return L.length?'<div class="trs">'+L.map(t=>ttTag(t,'tr')).join('')+'</div>':'';}
 function trCond(path,on,list,extra){const L=trList(list).map(trSlug).map(trBase);const out=[];
   Object.keys(TR_COND).forEach(k=>{if(L.indexOf(k)>=0&&(extra||[]).indexOf(k)>=0)out.push('<label class="ck"><input type="checkbox" data-p="'+path+'.on.'+k+'" data-r="1"'+((on||{})[k]?' checked':'')+'> '+esc(TR_COND[k][0])+' <small class="muted">('+esc(TR_COND[k][1])+')</small></label>');});
   if(L.indexOf('forceful')>=0)out.push('<label class="ck">Forceful <select data-p="'+path+'.on.forceful" data-t="n" data-r="1" style="width:auto"><option value="0">not active</option><option value="1"'+((on||{}).forceful==1?' selected':'')+'>2nd attack this turn</option><option value="2"'+((on||{}).forceful==2?' selected':'')+'>3rd or later attack</option></select> <small class="muted">(+ damage equal to the number of dice, doubled from the 3rd attack)</small></label>');
@@ -621,7 +631,7 @@ function pBasics(c,d){
   const anc=d.anc,cls=d.cls,R=DATA.rules;
   const heritages=herList(c,anc),her=heritages.find(h=>h.n===c.heritage);
   const ancInfo='<div class="note">HP '+anc.hp+' · '+(SIZE[anc.size]||anc.size)+' · Speed '+anc.spd+' ft'+(anc.vis?' · '+esc(title(anc.vis)):'')+' · '+anc.lang.map(title).join(', ')+'<br>'+
-    anc.b.map(b=>'<span class="pill">'+(typeof b==='string'&&b!=='free'?AN[b]:'Free boost')+'</span>').join('')+anc.f.map(f=>'<span class="pill flaw">Flaw: '+AN[f]+'</span>').join('')+(anc.t&&anc.t.length?'<br>'+anc.t.map(t=>'<span class="pill">'+esc(title(t))+'</span>').join(''):'')+'</div>'+descBlock(anc.d,anc.n+' ancestry');
+    anc.b.map(b=>'<span class="pill">'+(typeof b==='string'&&b!=='free'?AN[b]:'Free boost')+'</span>').join('')+anc.f.map(f=>'<span class="pill flaw">Flaw: '+AN[f]+'</span>').join('')+(anc.t&&anc.t.length?'<br>'+ttTags(anc.t):'')+'</div>'+descBlock(anc.d,anc.n+' ancestry');
   let custA='';
   if(c.ancId==='custom'){const ca='customAnc.';const ct=c.customAnc;custA='<div class="grid">'+fld('Name',inp(ca+'n',ct.n))+fld('Hit points',inp(ca+'hp',ct.hp,{type:'number',n:1,r:1,min:0}))+
     fld('Speed (ft)',inp(ca+'spd',ct.spd,{type:'number',n:1,r:1,min:0}))+
@@ -688,7 +698,7 @@ function pSkills(c,d){
     '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th><th></th></tr>'+rows+'</table></div></section>';}
 
 function featRow(c,d,s){const id=(c.featIds||{})[s.k];const f=id&&DATA.feats?DATA.feats.feats.find(x=>x.id===id&&x.n===(c.feats||{})[s.k]):null;
-  return '<div class="slot"><div><span class="tag">'+s.t+'</span><br><b>Level '+s.l+'</b></div><div class="nm">'+inp('feats.'+s.k,(c.feats||{})[s.k]||'',{ph:'Choose, or type a name'})+(f?descBlock(f.d,f.n):'')+'</div>'+
+  return '<div class="slot"><div><span class="tag">'+s.t+'</span><br><b>Level '+s.l+'</b></div><div class="nm">'+inp('feats.'+s.k,(c.feats||{})[s.k]||'',{ph:'Choose, or type a name'})+(f?(f.t&&f.t.length?'<div class="trs" style="margin-top:6px">'+ttTags(f.t)+'</div>':'')+descBlock(f.d,f.n):'')+'</div>'+
     '<div class="toolbar"><button class="btn sm primary" data-act="pick-feat" data-ty="'+s.ty+'" data-l="'+s.l+'" data-k="'+s.k+'">Browse</button>'+((c.feats||{})[s.k]?'<button class="btn sm" data-act="clear-feat" data-k="'+s.k+'">Clear</button>':'')+'</div></div>';}
 function pFeats(c,d){
   const ex=(c.extraFeats||[]).map((e,i)=>'<div class="slot" style="grid-template-columns:140px 1fr auto">'+inp('extraFeats.'+i+'.l',e.l,{ph:'Source'})+inp('extraFeats.'+i+'.n',e.n,{ph:'Feat name'})+
@@ -713,7 +723,7 @@ function pClassPicks(c,d){const I=colInfo(c,d);if(!I||!DATA.rules.col)return '';
     const byN=n=>I.pool.find(x=>x.n===n);
     const avail=I.pool.filter(x=>I.tiers.indexOf(x.tier)>=0&&have.indexOf(x.n)<0&&(db.legacy||!x.lg));
     const rows=have.map((n,i)=>{const t=byN(n),ok=!t||I.tiers.indexOf(t.tier)>=0;
-      return '<div class="slot" style="grid-template-columns:auto 1fr auto"><label class="tag" style="cursor:pointer"><input type="checkbox" data-act="col-prep" data-n="'+esc(n)+'"'+(prep.indexOf(n)>=0?' checked':'')+'> Prepared</label><div><b>'+esc(n)+'</b> '+(t?'<span class="muted">'+esc(t.tier)+' · '+(t.a===3?'3 actions':t.a+(t.a===1?' action':' actions'))+(ok?'':' · NOT YET AVAILABLE')+'</span>'+descBlock(t.d):'<span class="muted">custom</span>')+'</div><button class="btn sm danger" data-act="col-del" data-k="tac" data-n="'+esc(n)+'">Remove</button></div>';}).join('');
+      return '<div class="slot" style="grid-template-columns:auto 1fr auto"><label class="tag" style="cursor:pointer"><input type="checkbox" data-act="col-prep" data-n="'+esc(n)+'"'+(prep.indexOf(n)>=0?' checked':'')+'> Prepared</label><div><b>'+esc(n)+'</b> '+(t?'<span class="muted">'+esc(t.tier)+' · '+(t.a===3?'3 actions':t.a+(t.a===1?' action':' actions'))+(ok?'':' · NOT YET AVAILABLE')+'</span><br>'+ttTags(t.t)+descBlock(t.d):'<span class="muted">custom</span>')+'</div><button class="btn sm danger" data-act="col-del" data-k="tac" data-n="'+esc(n)+'">Remove</button></div>';}).join('');
     return '<section class="card"><h2>Commander tactics</h2><div class="note">Folio: <b>'+have.length+' / '+I.cap+'</b> tactics known. Prepared today: <b>'+prep.length+' / '+I.prep+'</b>.'+(I.te?' (Includes '+I.te+' Tactical Expansion.)':'')+
       ' You start with five, add two each at levels 7, 15 and 19 (Expert, Master, Legendary Tactician) and two for each Tactical Expansion. Expert, master and legendary tactics unlock at those levels.</div>'+
       (have.length>I.cap?'<div class="warn">Your folio is over its limit.</div>':'')+(prep.length>I.prep?'<div class="warn">You have more tactics prepared than allowed.</div>':'')+
@@ -761,7 +771,7 @@ function pProf(c,d){
 
 function pSpells(c,d){
   const A0=autoSlots(c,d),man=c.sp.slots||{},anyMan=Object.keys(man).some(r=>man[r]!==''&&man[r]!=null);
-  const maxR=Math.max(1,Math.ceil(d.lvl/2)),all=(c.spells||[]).map((s,i)=>({s,i})),isF=s=>s.k==='focus',one=x=>'<div class="prow"><div class="ph"><div><b>'+esc(x.s.n)+'</b> <span class="muted">'+(x.s.tr||[]).map(title).join(', ')+'</span></div><button class="btn sm danger" data-act="del-spell" data-i="'+x.i+'">Remove</button></div>'+spellDesc(x.s)+'</div>';
+  const maxR=Math.max(1,Math.ceil(d.lvl/2)),all=(c.spells||[]).map((s,i)=>({s,i})),isF=s=>s.k==='focus',one=x=>'<div class="prow"><div class="ph"><div><b>'+esc(x.s.n)+'</b> <span class="muted">'+ttInline(x.s.tr)+'</span>'+(x.s.t&&x.s.t.length?'<br>'+ttTags(x.s.t.filter(t=>t!=='cantrip')):'')+'</div><button class="btn sm danger" data-act="del-spell" data-i="'+x.i+'">Remove</button></div>'+spellDesc(x.s)+'</div>';
   let rows='';
   for(let r=0;r<=maxR;r++){const list=all.filter(x=>!isF(x.s)&&(x.s.rk||0)===r),n=slotsOf(c,d,r),au=A0?A0[r]:0,mv=man[r]!==''&&man[r]!=null;
     rows+='<div class="rowx" style="grid-template-columns:1fr"><div class="toolbar" style="justify-content:space-between"><b>'+(r?'Rank '+r:'Cantrips')+(n?' <span class="pill">'+n+(r?' slot'+(n===1?'':'s'):' known or prepared')+'</span>':'')+'</b><span class="toolbar">'+
@@ -825,7 +835,7 @@ function itemRow(x,i){
     (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
     '<details class="itm-d"><summary>Details and edit</summary><div class="rowx">'+fld('Name',inp('items.'+i+'.n',x.n,{ph:'Item'}))+fld('Quantity',inp('items.'+i+'.q',x.q,{type:'number',n:1,min:0,r:1}))+fld('Bulk (each)',inp('items.'+i+'.b',x.b,{type:'number',n:1,min:0,step:'0.1',r:1}))+fld('Where',sel('items.'+i+'.loc',LOCS,loc))+'</div>'+
     (canInv?'<label class="ck inv"><input type="checkbox" data-p="items.'+i+'.inv" data-r="1"'+(x.inv?' checked':'')+'> Invested</label>':'')+
-    '<div class="itm-n">'+fld('Uses, charges, notes',inp('items.'+i+'.u',x.u||'',{ph:'e.g. 3/5 charges'}))+'</div>'+(x.d?descBlock(x.d,x.n):'')+
+    '<div class="itm-n">'+fld('Uses, charges, notes',inp('items.'+i+'.u',x.u||'',{ph:'e.g. 3/5 charges'}))+'</div>'+(x.t&&x.t.length?trChips(x.t):'')+(x.d?descBlock(x.d,x.n):'')+
     '<div class="toolbar" style="margin-top:8px"><button class="btn sm danger" data-act="del-item" data-i="'+i+'">Remove item</button></div></details></div>';}
 
 function stashWorn(c,kind){const cur=kind==='armor'?c.armor:c.shield;const nm=(cur.n||'').trim();if(!nm||(kind==='armor'&&/^unarmored$/i.test(nm)))return;
@@ -920,7 +930,7 @@ function petCard(c,d,p,i){
     '<select data-p="'+pre+'acts.'+j+'.a" data-r="1" aria-label="Action cost" style="width:auto">'+[['1','1 action'],['2','2 actions'],['3','3 actions'],['r','Reaction'],['f','Free action'],['p','Passive']].map(o=>'<option value="'+o[0]+'"'+(costKey(a.a)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
     '<div class="toolbar">'+(costKey(a.a)==='p'?'':'<button class="btn sm primary" data-act="pet-use" data-i="'+i+'" data-j="'+j+'">Use</button>')+'<button class="btn sm danger" data-act="pet-act-del" data-i="'+i+'" data-j="'+j+'">Remove</button></div></div>'+
     '<details><summary>Description</summary><textarea data-p="'+pre+'acts.'+j+'.d" rows="3">'+esc(a.d||'')+'</textarea></details></div>').join('');
-  const conds=(p.conds||[]).map((x,j)=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip" title="'+esc(cd?cd.d:'')+'"><b>'+esc(x.n)+'</b>'+(x.v!=null?' '+x.v+' <button data-act="pet-cond" data-i="'+i+'" data-j="'+j+'" data-d="-1" aria-label="Lower">−</button><button data-act="pet-cond" data-i="'+i+'" data-j="'+j+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="pet-cond-del" data-i="'+i+'" data-j="'+j+'" aria-label="Remove condition">×</button></span>';}).join('');
+  const conds=(p.conds||[]).map((x,j)=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip">'+(cd?'<b><button type="button" class="tt in" data-tt="c:'+esc(x.id)+'" data-tl="'+esc(x.n)+'" aria-haspopup="dialog" aria-expanded="false">'+esc(x.n)+'</button></b>':'<b>'+esc(x.n)+'</b>')+(x.v!=null?' '+x.v+' <button data-act="pet-cond" data-i="'+i+'" data-j="'+j+'" data-d="-1" aria-label="Lower">−</button><button data-act="pet-cond" data-i="'+i+'" data-j="'+j+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="pet-cond-del" data-i="'+i+'" data-j="'+j+'" aria-label="Remove condition">×</button></span>';}).join('');
   return '<section class="card pet"><div class="pet-h"><div class="grid" style="flex:1">'+fld('Name',inp(pre+'n',p.n,{r:0}))+fld('Kind',sel(pre+'k',['Animal companion','Familiar','Eidolon','Mount','Other'].map(x=>[x,x]),p.k))+fld('Level',inp(pre+'lvl',p.lvl,{ph:'Level '+d.lvl}))+fld('Size',inp(pre+'sz',p.sz,{ph:'Medium'}))+'</div>'+
     '<button class="btn sm danger" data-act="del-pet" data-i="'+i+'">Remove creature</button></div>'+
     acBar(c,d,p,i)+'<h3>Hit points</h3><div class="hpb"><div class="hpbar"><i style="width:'+pct+'%"></i></div><div class="hpn"><b>'+hp+'</b> / '+(mx||'?')+(Number(p.tmp)?' <span class="pill">+'+p.tmp+' temp</span>':'')+'</div></div>'+
@@ -942,8 +952,8 @@ function creatureBlock(it){
   const L=(k,v)=>v?'<div><b>'+k+'</b> '+v+'</div>':'';
   const ab=it.ab.map((v,i)=>'<span><b>'+AS[ABK[i]]+'</b> '+sgn(v)+'</span>').join(' ');
   const sk=Object.keys(it.sk||{}).sort().map(k=>esc(k)+' '+sgn(it.sk[k])).join(', ');
-  const st=(it.st||[]).map(x=>'<div><b>'+(x.k==='ranged'?'Ranged':'Melee')+'</b> '+esc(x.n)+' '+sgn(x.b)+(x.t.length?' ('+esc(x.t.join(', '))+')':'')+', <b>Damage</b> '+esc(x.d||'none')+(x.e&&x.e.length?' plus '+esc(x.e.join(', ')):'')+'</div>').join('');
-  const ac=(it.ac2||[]).map(a=>'<div class="sbA"><b>'+esc(a.n)+'</b> <span class="muted">'+costText(a.a)+(a.t.length?' · '+esc(a.t.join(', ')):'')+(a.fr?' · '+esc(a.fr):'')+'</span>'+(a.d?'<br>'+esc(a.d):'')+'</div>').join('');
+  const st=(it.st||[]).map(x=>'<div><b>'+(x.k==='ranged'?'Ranged':'Melee')+'</b> '+esc(x.n)+' '+sgn(x.b)+(x.t.length?' ('+ttInline(x.t)+')':'')+', <b>Damage</b> '+esc(x.d||'none')+(x.e&&x.e.length?' plus '+esc(x.e.join(', ')):'')+'</div>').join('');
+  const ac=(it.ac2||[]).map(a=>'<div class="sbA"><b>'+esc(a.n)+'</b> <span class="muted">'+costText(a.a)+(a.t.length?' · '+ttInline(a.t):'')+(a.fr?' · '+esc(a.fr):'')+'</span>'+(a.d?'<br>'+esc(a.d):'')+'</div>').join('');
   const sp=(it.spl||[]).map(e=>'<div class="sbA"><b>'+esc(e.n)+'</b>'+(e.dc?' DC '+e.dc:'')+(e.atk?', attack '+sgn(e.atk):'')+'<br>'+e.sp.map(x=>(x[0]?x[0]+'th: ':'Cantrips: ')+esc(x[1])).join('; ')+'</div>').join('');
   return '<div class="sb">'+L('Perception',sgn(it.p)+(it.sn.length?'; '+esc(it.sn.join(', ')):''))+L('Languages',esc((it.ln||[]).join(', ')))+L('Skills',sk)+'<div>'+ab+'</div>'+
     L('AC',it.ac+(it.acd?' ('+esc(it.acd)+')':'')+'; <b>Fort</b> '+sgn(it.f)+', <b>Ref</b> '+sgn(it.rf)+', <b>Will</b> '+sgn(it.w)+(it.asv?'; '+esc(it.asv):'')+(it.svd?'; '+esc(it.svd):''))+
@@ -998,9 +1008,9 @@ function acCalc(it,L,g,spz,sp){
   return {m,R,hp,ac:10+m.dex+pf(R.def),per:m.wis+pf(R.per),fort:m.con+pf(R.fort),ref:m.dex+pf(R.ref),will:m.wis+pf(R.will),sz,sk,strikes,ab,dice,flat};}
 const AC_ST=[['young','Young'],['mature','Mature'],['nimble','Nimble'],['savage','Savage'],['nimble+','Nimble, specialized'],['savage+','Savage, specialized']];
 function acBlock(it){const mm=Object.keys(it.m).map(k=>AS[k]+' '+sgn(it.m[k])).join(', ');
-  return '<div class="sb"><div><b>Size</b> '+esc(it.sz)+' <b>Traits</b> '+esc(it.t.join(', '))+'</div><div><b>Attacks</b> '+it.atk.map(a=>esc(a.n)+' '+esc(a.d)+' '+esc(a.ty)+(a.tr?' ('+esc(a.tr)+')':'')).join('; ')+'</div>'+
+  return '<div class="sb"><div><b>Size</b> '+esc(it.sz)+' <b>Traits</b> '+ttInline(it.t)+'</div><div><b>Attacks</b> '+it.atk.map(a=>esc(a.n)+' '+esc(a.d)+' '+esc(a.ty)+(a.tr?' ('+esc(a.tr)+')':'')).join('; ')+'</div>'+
     '<div><b>Attributes</b> '+mm+'</div><div><b>Hit Points</b> '+it.hp+' (+ 6 + Con per level) <b>Skill</b> '+esc(it.sk)+'</div><div><b>Senses</b> '+esc(it.sn)+'</div><div><b>Speed</b> '+esc(it.sp)+'</div>'+(it.sa?'<div><b>Special</b> '+esc(it.sa)+'</div>':'')+
-    '<div><b>Support Benefit</b> '+esc(it.sb)+'</div><div><b>Advanced Maneuver, '+esc(it.am.n)+'</b> '+costText(it.am.a)+(it.am.t.length?' ('+esc(it.am.t.join(', '))+')':'')+' '+esc(it.am.d)+'</div>'+
+    '<div><b>Support Benefit</b> '+esc(it.sb)+'</div><div><b>Advanced Maneuver, '+esc(it.am.n)+'</b> '+costText(it.am.a)+(it.am.t.length?' ('+ttInline(it.am.t)+')':'')+' '+esc(it.am.d)+'</div>'+
     '<p class="muted"><small>'+(it.x?'Rules wording here is a short summary with every number kept. ':'')+'Check the <a href="https://2e.aonprd.com/Companions.aspx?ID='+it.aon+'" target="_blank" rel="noopener">Archives of Nethys entry</a> ('+esc(it.s)+') for the exact text.</small></p></div>';}
 /* recalculating an animal companion for a new level or stage: keeps name, notes, conditions and your own actions */
 function guessAc(p){if(p.src&&p.src.t==='ac')return p.src;if(!DATA.companions||p.k!=='Animal companion')return null;const nt=String(p.nt||''),hp=(/HP (\d+) \+ \(6/.exec(nt)||[])[1];if(!hp)return null;
@@ -1049,10 +1059,10 @@ function actRow(a,d,c){
   const k=costKey(a.a).toLowerCase(),sk=GEN_SK[a.n];let mod=null,lab='';
   if(a.mod!=null){mod=a.mod;lab=a.lab||'';}
   else if(sk){const f=n=>n==='Perception'?d.per:n==='Unarmed'?weaponCalc(c,d,fistOf(c,d)).atk:((d.skills.find(x=>x.n===n)||{}).mod);const parts=sk.split('/').map(f).filter(v=>v!=null);if(parts.length){mod=Math.max.apply(null,parts);lab=sk.split('/').join(' or ');}}
-  const tr=(a.t||[]).length?'<div class="chips" style="margin:4px 0">'+a.t.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>':'';
+  const tr=(a.t||[]).length?'<div class="trs">'+ttTags(a.t.filter(Boolean))+'</div>':'';
   return '<div class="ax'+(a.dim?' dim':'')+'" data-s="'+esc((a.n+' '+(a.t||[]).join(' ')+' '+(a.src||'')).toLowerCase())+'"><div class="ah"><span class="cost" title="'+costText(k)+'" aria-label="'+costText(k)+'">'+actGlyph(k)+'</span><b>'+esc(a.n)+'</b>'+
-    (a.src?'<small class="muted">'+esc(a.src)+'</small>':'')+'<span class="grow"></span>'+(mod!=null?'<span class="amod"><b>'+sg(mod)+'</b> <small>'+esc(lab)+'</small></span><button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+esc(a.n)+'" data-b="'+mod+'" aria-label="Roll '+esc(a.n)+'">Roll</button>':'')+(a.btn||'')+'</div>'+
-    (a.d?'<details><summary>Details</summary>'+tr+'<div class="desc">'+esc(a.d)+'</div></details>':'')+'</div>';}
+    (a.src?'<small class="muted">'+esc(a.src)+'</small>':'')+'<span class="grow"></span>'+(mod!=null?'<span class="amod"><b>'+sg(mod)+'</b> <small>'+esc(lab)+'</small></span><button class="btn sm" data-act="roll-chk" data-n="'+esc(c.name)+'" data-l="'+esc(a.n)+'" data-b="'+mod+'" aria-label="Roll '+esc(a.n)+'">Roll</button>':'')+(a.btn||'')+'</div>'+tr+
+    (a.d?'<details><summary>Details</summary><div class="desc">'+esc(a.d)+'</div></details>':'')+'</div>';}
 function actGroup(h,rows,note){return rows.length?'<h3>'+h+' <span class="muted">('+rows.length+')</span></h3>'+(note?'<p class="muted" style="margin:0 0 6px"><small>'+note+'</small></p>':'')+'<div class="acts">'+rows.join('')+'</div>':'';}
 function pActions(c,d){
   const CA=(DATA.companion&&DATA.companion.actions)||[],FE=DATA.feats?featIdx():null;
@@ -1080,7 +1090,7 @@ function pActions(c,d){
       let a=f&&f.a!==''&&f.a!=null&&String(f.a).toLowerCase()!=='p'?{a:f.a,t:f.t,d:f.d,n:f.n,src:({class:'Class feat',ancestry:'Ancestry feat',skill:'Skill feat',general:'General feat',archetype:'Archetype feat',background:'Background'}[f.c]||f.c||'Feat')+(f.l?' '+f.l:'')}:null;
       if(!a&&cAct[k]&&String(cAct[k].a).toLowerCase()!=='p')a={a:cAct[k].a,t:cAct[k].t,d:cAct[k].d,n:cAct[k].n,src:'Class feature'};
       if(!a){if(f||cAct[k])passive++;return;}put(a,costKey(a.a).toLowerCase());});
-    if(c.shield&&c.shield.n)one.unshift(actRow({n:'Raise a Shield',a:1,t:['']  ,d:'Raise your '+c.shield.n+' to gain its circumstance bonus to AC until the start of your next turn. You can then use Shield Block as a reaction if you have it.',btn:'<button class="btn sm'+(c.shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!c.shield.up)+'">'+(c.shield.up?'Lower':'Raise')+'</button>',src:c.shield.n},d,c));
+    if(c.shield&&c.shield.n)one.unshift(actRow({n:'Raise a Shield',a:1,t:[],d:'Raise your '+c.shield.n+' to gain its circumstance bonus to AC until the start of your next turn. You can then use Shield Block as a reaction if you have it.',btn:'<button class="btn sm'+(c.shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!c.shield.up)+'">'+(c.shield.up?'Lower':'Raise')+'</button>',src:c.shield.n},d,c));
     const strikes=(c.weapons||[]).concat([fistOf(c,d)]).map(w=>{const x=weaponCalc(c,d,w),ag=/agile/i.test(w.tr||'')?1:0,nm=esc(w.n||'Weapon');
       const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+nm+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
       return '<div class="ax"><div class="ah"><span class="cost" title="1 action">◆</span><b>Strike</b><small class="muted">'+nm+'</small><span class="grow"></span><span class="amod"><b>'+sg(x.atk)+'</b> <small>'+esc(x.dmg)+'</small></span></div><div class="toolbar" style="margin-top:6px">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+nm+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+nm+'" data-dmg="'+esc(x.dmg)+'">Crit</button></div>'+(x.nt.length?'<small class="muted">'+esc(x.nt.join(' · '))+'</small>':'')+'</div>';});
@@ -1112,7 +1122,7 @@ function pPlay(c,d){
   const sh=d.sh,shield=c.shield&&c.shield.n?'<h3>Shield</h3><div class="toolbar"><b>'+esc(c.shield.n)+'</b><span>'+(sh.max?sh.cur+' / '+sh.max+' HP':'no HP set')+'</span><span class="muted">Hardness '+sh.hard+(sh.max?' · broken at '+sh.bt:'')+'</span>'+(sh.broken?'<span class="pill flaw">'+(sh.cur<=0?'Destroyed':'Broken')+'</span>':'')+shieldBtn(c,d)+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="play-block" title="Uses your reaction">Shield Block the amount above</button><button class="btn sm" data-act="play-repair">Repair the shield fully</button></div>':'';
   const dead=Math.max(1,4-condV(P,'doomed')),dy=condV(P,'dying');
-  const conds=P.conds.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).map(x=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip" title="'+esc(cd?cd.d:'')+'"><b>'+esc(x.n)+'</b>'+(x.v!=null?' '+x.v+' <button data-act="play-cv" data-id="'+x.id+'" data-d="-1" aria-label="Lower">−</button><button data-act="play-cv" data-id="'+x.id+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="play-cdel" data-id="'+x.id+'" aria-label="Remove">×</button></span>';}).join('');
+  const conds=P.conds.filter(x=>['dying','wounded','doomed','drained'].indexOf(x.id)<0).map(x=>{const cd=CD.find(y=>y.id===x.id);return '<span class="chip">'+(cd?'<b><button type="button" class="tt in" data-tt="c:'+esc(x.id)+'" data-tl="'+esc(x.n)+'" aria-haspopup="dialog" aria-expanded="false">'+esc(x.n)+'</button></b>':'<b>'+esc(x.n)+'</b>')+(x.v!=null?' '+x.v+' <button data-act="play-cv" data-id="'+x.id+'" data-d="-1" aria-label="Lower">−</button><button data-act="play-cv" data-id="'+x.id+'" data-d="1" aria-label="Raise">+</button>':'')+'<button data-act="play-cdel" data-id="'+x.id+'" aria-label="Remove">×</button></span>';}).join('');
   const uses=(P.uses||[]).map((u,i)=>'<div class="rowx" style="grid-template-columns:1fr 70px 70px auto auto"><label class="f"><span>Ability</span>'+inp('play.uses.'+i+'.n',u.n,{r:0,ph:'e.g. Lay on Hands'})+'</label>'+
     '<label class="f"><span>Left</span>'+inp('play.uses.'+i+'.cur',u.cur,{type:'number',n:1,min:0,r:1})+'</label><label class="f"><span>Max</span>'+inp('play.uses.'+i+'.max',u.max,{type:'number',n:1,min:0,r:1})+'</label>'+
     '<label class="f"><span>Resets</span>'+sel('play.uses.'+i+'.per',[['day','each day'],['enc','each encounter'],['none','never']],u.per||'day')+'</label><button class="btn sm danger" data-act="play-udel" data-i="'+i+'">Remove</button></div>').join('');
@@ -1224,7 +1234,7 @@ const PANELS={basics:pBasics,abil:pAbil,skills:pSkills,feats:pFeats,prof:pProf,s
 
 /* ================= browsers (feats, spells, equipment, backgrounds) ================= */
 let PK=null;
-const traitsRow=t=>(t||[]).slice(0,7).map(x=>'<span class="pill">'+esc(title(x))+'</span>').join('');
+const traitsRow=t=>ttTags(t);
 const acts={R:'Reaction',F:'Free action','1':'1 action','2':'2 actions','3':'3 actions'};
 function pkControls(){
   const m=PK.mode,s=PK.spec;let h='';
@@ -1301,7 +1311,7 @@ function pkRow(it,i){
   const m=PK.mode;let head='',body='',btn='';
   if(m==='feat'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+(it.a?' · '+acts[it.a]:'')+'</span> '+lgTag(it)+(it.ded?'<span class="pill">Dedication</span>':'')+'<br>'+traitsRow(it.t)+(it.p?'<br><small>Prerequisites: '+(PK.d?prereqs(cur(),PK.d,it):[]).map(x=>prMark(x.r)+' '+esc(x.t)).join('; ')+'</small>':'');
     body=descBlock(it.d,it.n);btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
-  else if(m==='spell'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+(it.t.indexOf('cantrip')>=0?'Cantrip':'Rank '+it.rk)+'</span> '+lgTag(it)+'<br>'+it.tr.map(t=>'<span class="pill">'+title(t)+'</span>').join('')+traitsRow(it.t.filter(x=>x!=='cantrip'));
+  else if(m==='spell'){head='<b>'+esc(it.n)+'</b> <span class="muted">'+(it.t.indexOf('cantrip')>=0?'Cantrip':'Rank '+it.rk)+'</span> '+lgTag(it)+'<br>'+ttTags(it.tr)+traitsRow(it.t.filter(x=>x!=='cantrip'));
     body=spellDesc(it);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
   else if(m==='item'){const st=it.k==='weapon'?(' · '+esc(it.dmg||'')+' '+esc(it.cat||'')+(it.grp?' · '+esc(title(it.grp)):'')):it.k==='armor'?(' · '+esc(it.cat)+' AC +'+it.ac+', Dex cap '+it.dex+', check '+it.chk+', Speed '+it.spd+', Str '+(it.str==null?'-':it.str)):it.k==='shield'?(' · AC +'+it.ac+', Hardness '+it.hard+', HP '+it.hp):'';
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
@@ -1330,6 +1340,27 @@ function openPk(mode,spec,store,title){
   el.innerHTML='<div class="pkp" role="dialog" aria-modal="true"><div class="pkh"><div class="t"><h2 style="margin:0">'+esc(title)+'</h2><button class="btn sm" data-pkclose="1">Close</button></div><div class="pkc" id="pkc"></div></div><div class="pkb" id="pkr"><p class="muted">Loading '+(store==='rules'?'':'the data (a few MB, once)')+'…</p></div></div>';
   need(store).then(()=>{if(PK!==defaults)return;$('#pkc').innerHTML=pkControls();pkRender();const q=$('#pkq');if(q)q.focus();}).catch(e=>{$('#pkr').innerHTML='<p>Could not load the data ('+esc(e.message)+'). Check your connection and reopen.</p>';});}
 function closePk(){PK=null;const el=$('#pk');el.hidden=true;el.innerHTML='';}
+/* ================= explanation popup ================= */
+const TT={a:null,pin:false,h:0,seq:0};
+function ttText(ref){const k=ref.slice(0,1),id=ref.slice(2);if(k==='c'){const x=((DATA.companion&&DATA.companion.conditions)||[]).find(y=>y.id===id);return x?x.d:'';}
+  const T=DATA.traits||{};return T[id]||T[trBase(id)]||T[id.replace(/-.*$/,'')]||'';}
+function ttPlace(){const p=$('#ttp'),a=TT.a;if(!a||p.hidden)return;const r=a.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,V=document.documentElement.clientWidth,H=window.innerHeight,tb=$('#tabs'),low=tb&&getComputedStyle(tb).position==='fixed'&&!PK?tb.offsetHeight:0;
+  p.style.left=Math.max(12,Math.min(r.left,V-w-12))+'px';const below=r.bottom+6;p.style.top=(below+h<=H-low-8?below:Math.max(8,r.top-h-6))+'px';}
+function ttShow(a,pin){clearTimeout(TT.h);if(TT.a&&TT.a!==a)TT.a.setAttribute('aria-expanded','false');TT.a=a;TT.pin=!!pin;const q=++TT.seq,p=$('#ttp'),ref=a.dataset.tt,label=a.dataset.tl,isC=ref[0]==='c';
+  const draw=state=>{if(q!==TT.seq||!a.isConnected)return;const t=ttText(ref);p.innerHTML='<h4>'+esc(label)+'<small>'+(isC?'condition':'trait')+'</small></h4><p>'+esc(t||(state==='load'?'Loading…':state==='err'?'Could not load the explanations. Check your connection.':'There is no explanation for this one in the data.'))+'</p>'+lk(label+(isC?' condition':' trait'),'Look it up on AoN');p.hidden=false;p.scrollTop=0;a.setAttribute('aria-expanded','true');ttPlace();};
+  const src=isC?'companion':'traits';if(DATA[src]){draw();return;}draw('load');need(src).then(()=>draw(),()=>{delete LOADING[src];draw('err');});}
+function ttHide(){clearTimeout(TT.h);TT.seq++;if(TT.a)TT.a.setAttribute('aria-expanded','false');TT.a=null;TT.pin=false;$('#ttp').hidden=true;}
+document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const a=e.target.closest('.tt');
+  if(a){if(TT.pin||TT.a===a){if(TT.a===a)clearTimeout(TT.h);return;}clearTimeout(TT.h);TT.h=setTimeout(()=>{if(a.isConnected)ttShow(a);},TT.a?60:160);}
+  else if(e.target.closest('#ttp'))clearTimeout(TT.h);
+  else if(!TT.pin){clearTimeout(TT.h);if(TT.a)TT.h=setTimeout(ttHide,220);}});
+document.addEventListener('click',e=>{const a=e.target.closest('.tt');if(a){if(TT.a===a&&TT.pin)ttHide();else ttShow(a,true);return;}if(TT.a&&!e.target.closest('#ttp'))ttHide();},true);
+document.addEventListener('focusin',e=>{const a=e.target.closest&&e.target.closest('.tt');if(a){if(a.matches(':focus-visible')&&TT.a!==a)ttShow(a);}else if(TT.a&&!TT.pin&&!e.target.closest('#ttp'))ttHide();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ttp').hidden){e.stopImmediatePropagation();ttHide();}},true);
+document.addEventListener('scroll',e=>{if(TT.a&&!(e.target.closest&&e.target.closest('#ttp')))ttHide();},true);
+window.addEventListener('resize',ttHide);
+new MutationObserver(()=>{if(TT.a&&!TT.a.isConnected)ttHide();}).observe(document.body,{childList:true,subtree:true});
+setTimeout(()=>need('traits').catch(()=>{delete LOADING.traits;}),1500);
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>{t.hidden=true;},2600);}
 
 /* ================= actions ================= */
@@ -1501,7 +1532,7 @@ $('#pk').addEventListener('click',e=>{
     else{tab=wz.dataset.tab;c.level=c.level;closePk();renderAll();}return;}
   const b=e.target.closest('[data-pkpick]');if(!b||!PK)return;const it=PK.list[Number(b.dataset.pkpick)];const c=cur(),s=PK.spec;
   if(PK.mode==='feat')pickFeat(it,s);
-  else if(PK.mode==='spell'){c.spells.push({id:it.id,k:it.k,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
+  else if(PK.mode==='spell'){c.spells.push({id:it.id,k:it.k,t:it.t,n:it.n,rk:it.t.indexOf('cantrip')>=0?0:it.rk,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});save();closePk();renderAll();toast('Added '+it.n);}
   else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
   else if(PK.mode==='rune'){if(s.kind==='weapon'){const w=c.weapons[s.wi];if(w){w.pr=(w.pr||[]).concat([it.n]);}}else{c.armor.prn=(c.armor.prn||[]).concat([it.n]);}save();closePk();renderAll();toast('Added '+it.n+' rune');}
