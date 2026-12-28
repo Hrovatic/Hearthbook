@@ -292,7 +292,7 @@ const cur=()=>db.chars.find(c=>c.id===db.cur)||db.chars[0];
 function customAnc(){return {id:'custom',n:'Custom ancestry',hp:8,size:'med',spd:25,b:['free','free'],f:[],vis:'',lang:['common'],xl:[],xlc:0,t:[],d:'',lg:0};}
 function customCls(){return {id:'custom',n:'Custom class',hp:8,key:A.slice(),sk:3,fixed:[],per:1,sv:[1,1,1],w:[1,1,0,0],a:[1,0,0,0],cast:0,
   lv:{anc:[1,5,9,13,17],cls:[1,2,4,6,8,10,12,14,16,18,20],gen:[3,7,11,15,19],skf:[2,4,6,8,10,12,14,16,18,20],ski:[3,5,7,9,11,13,15,17,19]},ft:[],prog:[],sub:[],chk:[],d:''};}
-const getAnc=c=>(c.ancId!=='custom'&&IDX.anc[c.ancId])||c.customAnc||customAnc();
+const getAnc=c=>{const a=(c.ancId!=='custom'&&IDX.anc[c.ancId])||c.customAnc||customAnc();return c.ancAlt&&a.b.some(x=>x!=='free')?Object.assign({},a,{b:['free','free'],f:[],alt:1}):a;};
 const getCls=c=>{if(c.clsId!=='custom'&&IDX.cls[c.clsId])return IDX.cls[c.clsId];const x=Object.assign(customCls(),c.customCls||{});if(c.customCls&&c.customCls.cf1===false)x.lv.cls=x.lv.cls.filter(l=>l!==1);if(c.customCls&&c.customCls.cf1===true&&x.lv.cls.indexOf(1)<0)x.lv.cls=[1].concat(x.lv.cls);return x;};
 /* class options chosen on the Hero tab, and what they grant: skills, feats, actions, proficiencies, key attribute, tradition */
 function subOpts(c,cls,lvl){const out=[];(cls.sub||[]).forEach(s=>{if((s.level||1)>(lvl||20))return;const v=(c.sub||{})[s.label];if(!v)return;const o=s.opts.find(x=>x.n===v);if(o)out.push({s,o,g:o.g||{}});});return out;}
@@ -356,8 +356,8 @@ function derive(c){
   const f1=c.free1||[];if(f1.filter(Boolean).length<4)W.push({t:'abil',m:'Choose all four free level 1 boosts.'});
   dup(f1,'Level 1 free boosts');f1.forEach(a=>boost(a,1,'Free boost (level 1)'));
   const m1=Object.assign({},m);
-  [5,10,15,20].forEach(L=>{if(lvl>=L){const arr=(c.boosts&&c.boosts[L])||[];
-    if(arr.filter(Boolean).length<4)W.push({t:'abil',m:'Choose all four level '+L+' boosts.'});dup(arr,'Level '+L+' boosts');arr.forEach(a=>boost(a,L,'Level '+L+' boost'));}});
+  [5,10,15,20].forEach(L=>{const from=c.grad?L-3:L;if(lvl>=from){const need=Math.min(4,c.grad?lvl-from+1:4),arr=((c.boosts&&c.boosts[L])||[]).slice(0,need);
+    if(arr.filter(Boolean).length<need)W.push({t:'abil',m:c.grad?'Choose your gradual boosts for levels '+from+' to '+Math.min(L,lvl)+'.':'Choose all four level '+L+' boosts.'});dup(arr,'Level '+L+' boosts');arr.forEach(a=>boost(a,L,'Level '+L+' boost'));}});
   const mp=Object.assign({},m);
   (c.cond||[]).forEach(x=>{const v=Number(x&&x.v);if(x&&x.on&&x.a&&v){m[x.a]+=v;SRC[x.a].push({s:(x.n||'Conditional bonus'),v:sga(v)+' (conditional)',cond:1});}});
   const prof=r=>r>0?lvl+2*r:0;
@@ -415,6 +415,8 @@ function derive(c){
   if((c.classPicks||[]).slice(0,picks).filter(Boolean).length<picks)W.push({t:'skills',m:'Choose '+d.pn+'.'});
   Object.keys(tr).forEach(s=>{if(tr[s].length>1)W.push({t:'skills',m:s+' is trained from '+tr[s].join(' and ')+'. Pick a different skill for one of them.'});});
   const rk={};Object.keys(tr).forEach(s=>{rk[s]=1;});
+  const fxSk=lo=>{const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}},NS=fm.ns||{},an=IDX.anc&&IDX.anc[c.ancId],put=(e,src)=>{const nm=SKSEL[e[0]];if(nm&&(e[1]===1)===lo&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(src+': '+nm+' '+RK[e[1]]);}};
+    [[NS.her&&NS.her[c.heritage],c.heritage],[NS.anc&&an&&NS.anc[an.n],an&&an.n],[NS.bg&&NS.bg[c.bgName],c.bgName]].forEach(x=>{if(x[0])x[0].r.forEach(e=>put(e,x[1]));});featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>put(e,n));});};fxSk(true);
   d.sksInfo=[];(cls.sks||[]).filter(x=>x.l<=lvl&&x.r>1).forEach(x=>{if(x.r>(rk[x.s]||0)){rk[x.s]=x.r;}});(cls.sks||[]).filter(x=>x.l<=lvl).forEach(x=>{d.sksInfo.push(x);});
   d.incLevels=cls.lv.ski.slice();d.incInfo={};
   d.incLevels.filter(l=>l<=lvl).forEach(l=>{const s=(c.inc||{})[l];if(!s){W.push({t:'skills',m:'Skill increase at level '+l+' is not chosen.'});return;}
@@ -422,7 +424,7 @@ function derive(c){
     if(nx>4)ok=false;else if((nx>=2&&l<3)||(nx>=3&&l<7)||(nx>=4&&l<15))ok=false;
     if(!ok)W.push({t:'skills',m:s+' cannot reach '+RK[Math.min(nx,4)]+' at level '+l+'.'});
     rk[s]=Math.min(4,nx);d.incInfo[l]={s,rank:rk[s],ok};});
-  {const fm=(DATA.rules&&DATA.rules.fm)||{rank:{}},NS=fm.ns||{},an=IDX.anc&&IDX.anc[c.ancId];[[NS.her&&NS.her[c.heritage],c.heritage],[NS.anc&&an&&NS.anc[an.n],an&&an.n],[NS.bg&&NS.bg[c.bgName],c.bgName]].forEach(x=>{if(x[0])x[0].r.forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(x[1]+': '+nm+' '+RK[e[1]]);}});});featNames(c,cls,lvl).forEach(n=>{(fm.rank[String(n).toLowerCase().trim()]||[]).forEach(e=>{const nm=SKSEL[e[0]];if(nm&&e[1]>(rk[nm]||0)){rk[nm]=e[1];d.fxRank.push(n+': '+nm+' '+RK[e[1]]);}});});}
+  Object.keys(c.xrk||{}).forEach(n=>{const v=Number(c.xrk[n])||0;if(v>0){rk[n]=Math.min(4,(rk[n]||0)+v);d.fxRank.push('Import: '+n+' '+RK[rk[n]]);}});fxSk(false);
   d.skills=[];
   SK.forEach(([n,k])=>{let pen=(k==='str'||k==='dex')?d.chk:0;if(pen&&AT.indexOf('flexible')>=0&&(n==='Acrobatics'||n==='Athletics'))pen=0;if(n==='Stealth'&&AT.indexOf('noisy')>=0)pen=-Math.abs(d.chkFull);d.skills.push({n,k,r:rk[n]||0,pen,mod:m[k]+prof(rk[n]||0)+pen});});
   Object.keys(rk).filter(s=>s.indexOf('Lore: ')===0).forEach(s=>{const sk=(cls.sks||[]).find(y=>y.s===s),kk=sk?sk.k:'int';d.skills.push({n:s,k:kk,r:rk[s],pen:0,mod:m[kk]+prof(rk[s])});});
@@ -677,8 +679,8 @@ function pAbil(c,d){
   const ancRows=anc.b.map(b=>{if(typeof b==='string'&&b!=='free')return '';const opts=Array.isArray(b)?[['','Choose…']].concat(b.map(a=>[a,AN[a]])):attrOpts();return fld('Ancestry free boost',sel('ancFree.'+(fi++),opts,(c.ancFree||[])[fi-1]||''));}).join('');
   const fixed=anc.b.filter(b=>typeof b==='string'&&b!=='free').map(b=>'<span class="pill">'+AN[b]+'</span>').join('')+anc.f.map(f=>'<span class="pill flaw">Flaw: '+AN[f]+'</span>').join('');
   const bgOpts=bg&&bg.b[0]&&bg.b[0].length<6?[['','Choose…']].concat(bg.b[0].map(a=>[a,AN[a]])):attrOpts();
-  const lv=[5,10,15,20].filter(L=>d.lvl>=L).map(L=>'<section class="card"><h2>Level '+L+' boosts</h2><div class="grid">'+
-    [0,1,2,3].map(i=>fld('Boost '+(i+1),sel('boosts.'+L+'.'+i,attrOpts(),((c.boosts||{})[L]||[])[i]||''))).join('')+'</div></section>').join('');
+  const lv=[5,10,15,20].filter(L=>d.lvl>=(c.grad?L-3:L)).map(L=>'<section class="card"><h2>'+(c.grad?'Boosts for levels '+(L-3)+' to '+L:'Level '+L+' boosts')+'</h2><div class="grid">'+
+    [0,1,2,3].filter(i=>!c.grad||d.lvl>=L-3+i).map(i=>fld(c.grad?'Level '+(L-3+i):'Boost '+(i+1),sel('boosts.'+L+'.'+i,attrOpts(),((c.boosts||{})[L]||[])[i]||''))).join('')+'</div></section>').join('');
   const tbl='<tr><th>Attribute</th><th class="n">Modifier</th><th class="n">Score</th><th>Where it comes from</th></tr>'+A.map(a=>'<tr><td>'+AN[a]+(a===c.keyAttr?' <span class="pill">key</span>':'')+'</td><td class="n tip" tabindex="0" data-tip="'+esc(abTip(d,a))+'"><b>'+sg(d.m[a])+'</b>'+(d.m[a]!==d.mp[a]?' <small>('+sg(d.mp[a])+' base)</small>':'')+'</td><td class="n">'+(10+2*d.mp[a])+'</td><td class="src">'+(d.S[a].length?d.S[a].map(x=>'<span'+(x.cond?' class="cnd"':'')+'>'+esc(x.s)+' '+esc(x.v)+'</span>').join(''):'<span>none</span>')+'</td></tr>').join('');
   const cond=(c.cond||[]).map((x,i)=>'<div class="rowx cond"><label class="ck"><input type="checkbox" data-p="cond.'+i+'.on" data-r="1"'+(x.on?' checked':'')+'> Active</label>'+fld('Source (feat, reaction, spell, item)',inp('cond.'+i+'.n',x.n,{r:0,ph:'e.g. Rage'}))+fld('Attribute',sel('cond.'+i+'.a',attrOpts(),x.a,'data-r="1"'))+fld('Modifier change',inp('cond.'+i+'.v',x.v,{type:'number',n:1,r:1,min:-6,max:6}))+'<button class="btn sm danger" data-act="del-cond" data-i="'+i+'">Remove</button></div>').join('');
   const condCard='<section class="card"><h2>Conditional and temporary bonuses</h2><p class="muted" style="margin-top:0">For things that raise or lower an attribute only sometimes: a feat, reaction, spell, item, condition. Add one, set the attribute and how much the <i>modifier</i> changes (+1 is one step, worth +2 on the score), and switch it on and off. While active it flows into attacks, AC, saves, skills, DCs and the sheet, and is marked with * in the header. It does not change hit points, trained skill and language counts or Bulk limits. Strictly, most such effects are status or circumstance bonuses to certain checks, not changes to the attribute itself; Hearthbook keeps it simple and lets you decide when it applies.</p>'+(cond||'<p class="muted">None yet.</p>')+'<button class="btn" data-act="add-cond">Add a conditional bonus</button></section>';
@@ -687,6 +689,7 @@ function pAbil(c,d){
     fld('Background boost'+(bg&&bg.b[0]&&bg.b[0].length<6?' (its two options)':''),sel('bgA',bgOpts,c.bgA))+fld('Background boost (any other attribute)',sel('bgB',attrOpts(),c.bgB))+'</div>'+
     (fixed?'<h3>Fixed by your ancestry</h3>'+fixed:'')+
     '<h3>Four free boosts</h3><div class="grid">'+[0,1,2,3].map(i=>fld('Free boost '+(i+1),sel('free1.'+i,attrOpts(),(c.free1||[])[i]||''))).join('')+'</div>'+
+    '<div class="toolbar" style="margin-top:10px">'+(anc.alt||anc.b.some(x=>x!=='free')?'<label class="ck"><input type="checkbox" data-p="ancAlt" data-r="1"'+(c.ancAlt?' checked':'')+'> Two free ancestry boosts instead of the listed boosts and flaw</label>':'')+'<label class="ck"><input type="checkbox" data-p="grad" data-r="1"'+(c.grad?' checked':'')+'> Gradual attribute boosts (variant rule)</label></div>'+
     '<div class="note">At level 1 no modifier can end above +4. From level 5 on, a boost to a +4 modifier is a partial boost; two of them add +1. The four free boosts must all differ.</div></section>'+
     lv+'<section class="card"><h2>Result</h2><p class="muted" style="margin-top:0">Hover (or tap) a modifier to see where it comes from.</p><div class="tw"><table>'+tbl+'</table></div></section>'+condCard;}
 
@@ -701,7 +704,7 @@ function pSkills(c,d){
   return warns(d,'skills')+'<section class="card"><h2>Trained skills</h2><div class="note">'+cls.fixed.length+' from class ('+(cls.fixed.join(', ')||'none')+'), 1 from background'+(c.bgLore?' plus its Lore':'')+
     (d.autoSk.length?', '+d.autoSk.map(x=>esc(x[0])+' from '+esc(x[1])).join(', '):'')+', and <b>'+d.freeN+'</b> free picks: '+cls.sk+' from class plus your Intelligence modifier'+(d.m.int>d.m1.int?', plus '+(d.m.int-d.m1.int)+' for later Intelligence boosts':'')+'.</div>'+
     '<div class="grid">'+fr.join('')+cp.join('')+'</div>'+
-    '<h3>Extra Lore skills you may pick</h3>'+lores+'<button class="btn sm" data-act="add-lore">Add a Lore</button></section>'+
+    '<h3>Extra Lore skills you may pick</h3>'+lores+'<button class="btn sm" data-act="add-lore">Add a Lore</button>'+(Object.keys(c.xrk||{}).length?'<h3>Extra ranks from the import</h3><p class="muted" style="margin-top:0">Ranks the imported file has that come from somewhere Hearthbook does not track, such as a feat choice or an item.</p><div class="chips">'+Object.keys(c.xrk).map(n=>'<span class="chip"><b>'+esc(n)+'</b> +'+c.xrk[n]+' <button data-act="xrk-del" data-n="'+esc(n)+'" aria-label="Remove">×</button></span>').join('')+'</div>':'')+'</section>'+
     '<section class="card"><h2>Skill increases</h2>'+(inc||'<p class="muted">Skill increases start at level '+(cls.lv.ski[0]||3)+'.</p>')+
     '<div class="note">Expert needs level 3, master level 7, legendary level 15. Bonuses from feats and invested items are included (see Defenses on the Gear tab).</div></section>'+
     '<section class="card"><h2>Modifiers</h2><div class="tw"><table><tr><th>Skill</th><th>Key</th><th>Rank</th><th class="n">Mod</th><th></th></tr>'+rows+'</table></div></section>';}
@@ -1315,16 +1318,17 @@ function pSheet(c,d){
 function pData(c,d){
   const list=db.chars.map(x=>{const dd=derive(x);return '<div class="chr'+(x.id===db.cur?' on':'')+'"><span><b>'+esc(x.name)+'</b> <small>Level '+dd.lvl+' '+esc(dd.anc.n)+' '+esc(dd.cls.n)+'</small></span><span><button class="btn sm" data-act="open" data-id="'+x.id+'">Open</button> <button class="btn sm danger" data-act="del" data-id="'+x.id+'">Delete</button></span></div>';}).join('');
   const R=DATA.rules;
-  return '<section class="card"><h2>Your characters</h2><div class="chars">'+list+'</div><p class="muted">Saved in this browser only. Export to keep a copy or move to another device.</p></section>'+
+  return importReport()+'<section class="card"><h2>Your characters</h2><div class="chars">'+list+'</div><p class="muted">Saved in this browser only. Export to keep a copy or move to another device.</p></section>'+
     '<section class="card"><h2>Content</h2><label class="ck"><input type="checkbox" data-act-change="legacy"'+(db.legacy?' checked':'')+'> Also show Legacy versions that Remaster replaced (entries with no Remaster version always show, tagged Legacy)</label>'+
     '<p class="muted">Loaded: '+R.ancestries.length+' ancestries, '+R.heritages.length+' heritages, '+R.backgrounds.length+' backgrounds, '+R.classes.length+' classes, '+R.deities.length+' deities'+(DATA.feats?', '+DATA.feats.feats.length+' feats':'')+(DATA.spells?', '+DATA.spells.spells.length+' spells':'')+(DATA.equipment?', '+DATA.equipment.items.length+' items':'')+'. Feats, spells and equipment load when you first open their browsers.</p></section>'+
     '<section class="card"><h2>Export and import</h2><div class="toolbar" style="margin-bottom:10px"><button class="btn" data-act="export-one">Show this character as JSON</button><button class="btn" data-act="export-all">Show all characters</button><button class="btn" data-act="copy-json">Copy JSON</button></div>'+
     '<div class="toolbar" style="margin-bottom:10px"><button class="btn primary" data-act="bk-one">Download this character (.json)</button><button class="btn primary" data-act="bk-all">Download all characters</button><button class="btn" data-act="share">Make share link</button></div>'+
     '<p class="muted"><small>'+(db.bk?'Last full backup: '+new Date(db.bk).toLocaleDateString()+'. ':'No full backup yet. ')+'A share link holds the whole character inside the address, so anyone with it can import a copy; nothing is uploaded anywhere. Keep backups: browsers can clear site data.</small></p><input id="shr" readonly style="display:none" aria-label="Share link">'+
-    '<textarea id="json" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="JSON appears here. Paste JSON here to import."></textarea>'+
-    '<div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="import">Import pasted JSON</button><label class="btn">Import from file<input id="file" type="file" accept=".json,application/json" hidden></label><span id="impMsg" class="muted"></span></div></section>'+
+    '<textarea id="json" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="JSON appears here. To import, paste Hearthbook or Pathbuilder 2e JSON."></textarea>'+
+    '<div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="import">Import pasted JSON</button><label class="btn">Import from file<input id="file" type="file" accept=".json,.txt,application/json,text/plain" hidden></label><span id="impMsg" class="muted" role="status"></span></div><p class="muted" style="margin-bottom:0"><small>Works with Hearthbook files and with Pathbuilder 2e: export your character there as JSON, then paste the text or open the file here. It is added as a new character, and nothing you have is replaced.</small></p></section>'+
     '<section class="card"><h2>Where the rules data comes from</h2><ul>'+
     '<li>Ancestries, heritages, backgrounds, classes, class features, deities, feats, spells and equipment come from the Foundry VTT Pathfinder 2e system data, which carries the original Paizo text under the ORC license. Only Remaster entries show by default.</li>'+
+    '<li>Name matching for Pathbuilder imports uses lists from <a href="https://github.com/MrPrimate/pathmuncher" target="_blank" rel="noopener">Pathmuncher</a> (MIT License, © 2023 Jack Holloway).</li>'+
     '<li><b>Cross-checked against the Archives of Nethys:</b> HP, size, speed, boosts and flaws of the 8 core ancestries; HP per level and extra skill count of 13 classes; which classes get a class feat at level 1; the AC step of character creation.</li>'+
     '<li><b>Proficiencies, subclass choices and spell slots</b> are taken from the structured class data and class tables for all 29 classes. They are listed on the Proficiencies tab; anything that needs a choice is listed there as "check by hand".</li>'+
     '<li><b>Worked out for you:</b> skills, feats and actions from your subclass, bonuses from feats, items, ancestry and background, prerequisites, conditions that change your numbers, animal companions and eidolons.</li>'+
@@ -1632,7 +1636,8 @@ function readEl(el){if(el.type==='checkbox')return el.checked;let v=el.value;if(
 function afterSet(c,p){
   if(p==='clsId'){classDefaults(c);}
   if(p.indexOf('sub.')===0){const cls=getCls(c),K=keyOpts(c,cls);if(K.indexOf(c.keyAttr)<0){c.keyAttr=K[0];}if(cls.id==='psychic'){const o=subOpts(c,cls).find(x=>x.g.key);if(o){c.keyAttr=o.g.key[0];c.cast=c.keyAttr;}}}
-  if(p==='ancId'){c.ancFree=[];c.heritage='';c.langs=[];}
+  if(p==='ancAlt')c.ancFree=[];
+  if(p==='ancId'){c.ancAlt=false;c.ancFree=[];c.heritage='';c.langs=[];}
   if(p.indexOf('rankOv.')===0&&(c.rankOv[p.slice(7)]===''))delete c.rankOv[p.slice(7)];
   if(p==='level')c.level=clamp(parseInt(c.level,10)||1,1,20);
   if(p==='bgName'&&IDX.bg[c.bgId]&&IDX.bg[c.bgId].n!==c.bgName)c.bgId='';}
@@ -1648,11 +1653,142 @@ P.addEventListener('change',e=>{const t=e.target;
   const c=cur();setPath(c,t.dataset.p,readEl(t));afterSet(c,t.dataset.p);save();renderAll();});
 function say(msg){const m=$('#impMsg');if(m)m.textContent=msg;}
 function copyText(txt,ta){try{navigator.clipboard.writeText(txt).then(()=>toast('Copied'),()=>{if(ta){ta.focus();ta.select();}});}catch(e){if(ta){ta.focus();ta.select();}}}
-function importData(txt){
-  try{const j=JSON.parse(txt);const arr=Array.isArray(j)?j:(j&&j.chars?j.chars:[j]);let n=0;
-    arr.forEach(x=>{if(x&&typeof x==='object'&&x.name!==undefined){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;n++;}});
-    save();renderAll();say(n?'Imported '+n+' character(s).':'Nothing to import.');}
-  catch(e){say('That is not valid JSON.');}}
+/* ================= import from Pathbuilder 2e (Export > JSON) ================= */
+const pbKey=s=>String(s==null?'':s).toLowerCase().replace(/[\u2018\u2019`]/g,"'").replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+const isPathbuilder=j=>{const b=j&&(j.build||j);return !!(b&&typeof b==='object'&&b.class&&b.abilities&&b.proficiencies);};
+function pbIndex(list){const M={};(list||[]).forEach(x=>{(M[pbKey(x.n)]=M[pbKey(x.n)]||[]).push(x);});return M;}
+/* tries the name as written, its known other name, then without a trailing "(...)" */
+function pbFind(M,map,name,ok){const T=[],add=n=>{if(n&&T.indexOf(n)<0)T.push(n);},m={};Object.keys(map||{}).forEach(k=>{m[pbKey(k)]=map[k];});
+  const s=String(name==null?'':name);[s,s.replace(/\s*[([][^)\]]*[)\]]\s*$/,'')].forEach(n=>{add(n);add(m[pbKey(n)]);const t=/^(Minor|Lesser|Moderate|Greater|Major|True) (.+)$/.exec(n);if(t)add(t[2]+' ('+t[1]+')');const u=/^(.+) - (.+)$/.exec(n);if(u){add(u[1]);add(u[2]+' '+u[1]);}});
+  for(const n of T){const L=(M[pbKey(n)]||[]).filter(ok||(()=>true));if(L.length)return L.slice().sort((a,b)=>(a.lg===1?1:0)-(b.lg===1?1:0))[0];}return null;}
+/* "Counterspell" is listed here as "Counterspell (Prepared)" and "(Spontaneous)": take the one with a trait of this character */
+const pbTrait=(L,name,T)=>{const k=pbKey(name)+' (',C=L.filter(x=>pbKey(x.n).indexOf(k)===0);return C.find(x=>(x.t||[]).some(t=>T.indexOf(t)>=0))||(C.length===1?C[0]:null);};
+const pbCore=s=>pbKey(s).replace(/\s*\([^)]*\)/g,'').replace(/^(bloodline|arcane school|arcane thesis|hunter's edge|muse|instinct|patron|mystery): /,'').replace(/^school of (the )?/,'').replace(/ (racket|style|mystery|patron|fascination|cause|instinct|methodology|order|study|eidolon|muse)$/,'').trim();
+const PB_OPT={universalist:'unified magical theory','unified magical':'unified magical theory','metamagical experimentation':'experimental spellshaping','healing font':'heal','harmful font':'harm',trade:'kalistrade','neoplanar spaces':'nexian spaces','the traveler':'cobyslarni'};
+/* class choices (bloodline, instinct, hybrid study...) are listed among the "specials", in the order they were gained */
+function pbSubs(c,cls,b,lvl,map,notes){const S=(b.specials||[]).map(String),F=(b.feats||[]).map(f=>String(f[0])),out={},opts={},m={};Object.keys(map||{}).forEach(k=>{m[pbKey(k)]=map[k];});
+  if(cls.id==='kineticist'){const el=S.map(s=>(/^(Air|Earth|Fire|Metal|Water|Wood) Element$/.exec(s)||[])[1]).filter(Boolean),dual=S.indexOf('Dual Gate')>=0;let k=0;out['Kinetic Gate']=dual?'dual-gate':'single-gate';if(el[0])out['Kinetic Gate (2)']=el[k++]+' Gate';if(el[0])out['Kinetic Gate (3)']=(dual&&el[1]?el[k++]:el[0])+' Gate';
+    const T=["Gate's Threshold","Second Gate's Threshold","Third Gate's Threshold","Fourth Gate's Threshold"];let i=0;S.forEach((s,j)=>{if(s==='Fork the Path'&&T[i]){out[T[i]]='fork';if(el[k])out[T[i]+' (2)']=el[k++]+' Gate';i++;}else if(s==='Expand the Portal'&&T[i]){out[T[i]]='expand';const g=/^(\w+) Gate Junction/.exec(S[j+1]||'');if(g)out[T[i]+' (2)']=g[1]+' Gate';i++;}});}
+  else{const G=(cls.sub||[]).filter(s=>(s.level||1)<=lvl).slice().sort((x,y)=>(x.level||1)-(y.level||1));
+    const inv=(b.inventorMods||[]).map(x=>[pbKey(x.ref),x.selection]);
+    G.forEach(g=>{const id=g.opts.map(o=>o.n).slice().sort().join('|'),st=opts[id]=opts[id]||{at:0,used:[]};let hit='';
+      if(/^Deity \(Champion\)/.test(g.label)){const x=S.join('|');hit=/\(Unholy\)|Unholy Aura/.test(x)?'unholy':/\(Holy\)|Holy Aura/.test(x)?'holy':'none';}
+      const im=inv.find(x=>x[0]&&pbKey(g.label).indexOf(x[0].split(' ')[0])===0);if(im){const o=g.opts.find(o=>pbKey(o.n)===pbKey(im[1]));if(o)hit=o.n;}
+      const same=(o,s)=>{const a=pbKey(s),k=pbCore(s);return pbKey(o.n)===a||pbKey(o.n)===pbKey(m[a]||'\u0000')||pbCore(o.n)===k||pbCore(o.n)===(PB_OPT[k]||PB_OPT[a]||'\u0000');};
+      const scan=(L,from,again)=>{for(let i=from;i<L.length&&!hit;i++){const o=g.opts.find(o=>same(o,L[i])&&(again||st.used.indexOf(o.n)<0));if(o){hit=o.n;if(L===S)st.at=i+1;}}};
+      const rep=cls.id==='monk';if(!hit)scan(S,st.at,rep);if(!hit)scan(S,0,rep);if(!hit)scan(F,0,rep);
+      if(!hit&&/School/.test(g.label)){const x=S.map(pbCore).find(k=>k&&g.opts.some(o=>pbCore(o.n).split(' ').length>k.split(' ').length&&(' '+pbCore(o.n)+' ').indexOf(' '+k+' ')>=0)&&/^Arcane School/.test(S[S.map(pbCore).indexOf(k)]));if(x)hit=g.opts.find(o=>(' '+pbCore(o.n)+' ').indexOf(' '+x+' ')>=0).n;}
+      if(hit){st.used.push(hit);out[g.label]=hit;}else notes.push('Choose your '+g.label+' on the Hero tab: the file does not say it in a form Hearthbook knows.');});}
+  c.sub={};(cls.sub||[]).forEach(g=>{const v=out[g.label];if(v&&g.opts.some(o=>o.n===v))c.sub[g.label]=v;});}
+const PBA={Str:'str',Dex:'dex',Con:'con',Int:'int',Wis:'wis',Cha:'cha'};
+const pbMod=(b,a)=>Math.floor((Number(b.abilities[a])-10)/2);
+function pbBoosts(c,b,anc,bg,lvl,notes){const B=b.abilities.breakdown||{},A1=l=>(l||[]).map(x=>PBA[x]||'').filter(Boolean),ml=B.mapLevelledBoosts||{},free=A1(B.ancestryFree),fix=A1(B.ancestryBoosts),bgs=A1(B.backgroundBoosts);
+  const pair=(x,y)=>{const o=bg&&bg.b&&bg.b[0]&&bg.b[0].length<6?bg.b[0]:null;if(o&&o.indexOf(x)<0&&o.indexOf(y)>=0)return [y,x];return [x,y];};
+  const any=free.length+fix.length+bgs.length+A1(B.classBoosts).length;
+  if(any){const std=anc.b.filter(x=>typeof x==='string'&&x!=='free');c.ancAlt=!fix.length&&free.length===2&&std.length>0;c.ancFree=free.slice();
+    const k=A1(B.classBoosts)[0]||String(b.keyability||'').toLowerCase();if(k)c.keyAttr=k;[c.bgA,c.bgB]=pair(bgs[0]||'',bgs[1]||'');
+    c.free1=[0,1,2,3].map(i=>A1(ml[1])[i]||'');const lv=Object.keys(ml).map(Number);c.grad=lv.some(L=>L>1&&[5,10,15,20].indexOf(L)<0);
+    [5,10,15,20].forEach(L=>{c.boosts[L]=c.grad?[L-3,L-2,L-1,L].map(x=>A1(ml[x])[0]||''):[0,1,2,3].map(i=>A1(ml[L])[i]||'');if(!c.boosts[L].some(Boolean))c.boosts[L]=[];});return;}
+  /* older files only list the final scores: find boosts that lead there */
+  const k=String(b.keyability||'').toLowerCase();if(k)c.keyAttr=k;const need={},have={};A.forEach(a=>{need[a]=(Number(b.abilities[a])-10)/2;have[a]=0;});
+  const gap=a=>need[a]-have[a],put=(a)=>{have[a]+=have[a]>=4?.5:1;},best=(L,n)=>L.slice().sort((x,y)=>gap(y)-gap(x)).slice(0,n);anc.f.forEach(a=>{have[a]--;});anc.b.forEach(x=>{if(typeof x==='string'&&x!=='free')put(x);});put(c.keyAttr);
+  c.ancFree=[];anc.b.forEach(x=>{if(typeof x==='string'&&x!=='free')return;const L=(Array.isArray(x)?x:A).filter(a=>c.ancFree.indexOf(a)<0&&(Array.isArray(x)||anc.b.indexOf(a)<0)),a=best(L,1)[0];c.ancFree.push(a);put(a);});
+  const o=bg&&bg.b&&bg.b[0]||A;c.bgA=best(o,1)[0];put(c.bgA);c.bgB=best(A.filter(a=>a!==c.bgA),1)[0];put(c.bgB);c.free1=best(A,4);c.free1.forEach(put);
+  [5,10,15,20].forEach(L=>{if(lvl>=L){c.boosts[L]=best(A,4);c.boosts[L].forEach(put);}});notes.push('This file lists only the final attribute scores, so the boosts were worked out backwards from them. Check them on the Attributes tab.');}
+/* picks and increases that lead to the ranks in the file */
+function pbSkills(c,b,d0,lvl){const P=b.proficiencies||{},want={};SK.forEach(([n])=>{const r=Math.min(4,Math.round((Number(P[n.toLowerCase()])||0)/2));if(r)want[n]=r;});
+  (b.lores||[]).forEach(l=>{const r=Math.min(4,Math.round((Number(l[1])||0)/2));if(r&&l[0])want['Lore: '+l[0]]=Math.max(r,want['Lore: '+l[0]]||0);});
+  c.lores=Object.keys(want).filter(n=>n.indexOf('Lore: ')===0&&n!=='Lore: '+c.bgLore).map(n=>n.slice(6));
+  const have=n=>(d0.rk[n]||0),miss=()=>Object.keys(want).filter(n=>!got[n]),got={};Object.keys(want).forEach(n=>{if(have(n))got[n]=have(n);});
+  const prefer=(re,n)=>{const L=miss();return (re&&L.find(x=>re.test(x)))||L.find(x=>x.indexOf('Lore: ')<0)||L[0]||'';};
+  c.classPicks=[];for(let i=0;i<d0.picks;i++){const s=prefer(d0.cls.id==='fighter'?/^(Acrobatics|Athletics)$/:null);if(s){c.classPicks.push(s);got[s]=1;}}
+  c.freeSkills=[];for(let i=0;i<d0.freeN;i++){const s=prefer();if(s){c.freeSkills.push(s);got[s]=1;}}
+  c.xrk={};c.inc={};const left=n=>want[n]-(got[n]||0);
+  d0.incLevels.filter(L=>L<=lvl).forEach(L=>{const top=L>=15?4:L>=7?3:2,ok=Object.keys(want).filter(n=>left(n)>0&&(got[n]||0)<top);if(!ok.length)return;const s=ok.sort((x,y)=>left(y)-left(x)||want[y]-want[x])[0];c.inc[L]=s;got[s]=(got[s]||0)+1;});
+  Object.keys(want).forEach(n=>{if(left(n)>0)c.xrk[n]=left(n);});return want;}
+async function fromPathbuilder(j){const b=j.build||j,notes=[],R=DATA.rules;
+  const [F,S,E,N,AC]=await Promise.all([need('feats').then(x=>x.feats),need('spells').then(x=>x.spells),need('equipment').then(x=>x.items),need('pathbuilder').catch(()=>({})),need('companions').catch(()=>null)]);
+  const c=blank(),lvl=clamp(parseInt(b.level,10)||1,1,20),miss={feat:[],item:[],spell:[]},side=[];c.name=String(b.name||'Pathbuilder character');c.level=lvl;c.coin={pp:0,gp:0,sp:0,cp:0};
+  /* ancestry, heritage, class, background */
+  const anc=pbFind(pbIndex(R.ancestries),{},b.ancestry);if(anc)c.ancId=anc.id;else{c.ancId='custom';c.customAnc.n=String(b.ancestry||'Custom ancestry');notes.push('The ancestry '+b.ancestry+' is not in Hearthbook, so it became a custom ancestry.');}
+  const A0=getAnc(c),her=b.heritage?pbFind(pbIndex(R.heritages),N.her,b.heritage,h=>h.a===A0.id||h.a===null):null;c.heritage=her?her.n:(b.heritage||'');if(b.heritage&&!her)notes.push('The heritage '+b.heritage+' is not in Hearthbook. Its name is kept, but its effects are not applied.');
+  const cls=pbFind(pbIndex(R.classes),{},b.class);if(cls)c.clsId=cls.id;else{c.clsId='custom';c.customCls.n=String(b.class);notes.push('The class '+b.class+' is not in Hearthbook, so it became a custom class.');}
+  classDefaults(c);const C0=getCls(c);if(b.dualClass)notes.push('Dual class is not supported: only '+b.class+' was imported, not '+b.dualClass+'.');
+  if(cls)pbSubs(c,C0,b,lvl,N.opt,notes);if(b.deity&&b.deity!=='Not set')c.deity=String(b.deity);
+  const bn=String(b.background||''),bp=(/\(([^)]*)\)\s*$/.exec(bn)||[])[1]||'',bg=bn&&bn!=='Not set'?pbFind(pbIndex(R.backgrounds),N.bg,bn):null,trained=SK.map(x=>x[0]).filter(n=>Number((b.proficiencies||{})[n.toLowerCase()])>0),lo=(b.lores||[]).filter(l=>Number(l[1])>0).map(l=>String(l[0]));
+  c.bgName=bg?bg.n:bn;c.bgId=bg?bg.id:'';if(bn&&!bg)notes.push('The background '+bn+' is not in Hearthbook. Check its skill, Lore and feat on the Hero tab.');
+  const bs=bg?bg.sk:[];c.bgSkill=trained.indexOf(title(bp))>=0?title(bp):bs.length===1?bs[0]:bs.find(s=>trained.indexOf(s)>=0)||'';
+  const bl=bg?bg.lore.map(l=>l.replace(/ Lore$/,'')):[];c.bgLore=bl.find(l=>lo.some(x=>pbKey(x)===pbKey(l)))||lo.find(x=>pbKey(x)===pbKey(bp))||(bg||bn?lo[0]:'')||'';{const x=lo.find(y=>pbKey(y)===pbKey(c.bgLore));if(x)c.bgLore=x;}
+  c.bgFeat=bg&&bg.feat||'';pbBoosts(c,b,A0,bg,lvl,notes);
+  /* feats */
+  const FI=pbIndex(F),slots=derive(c).slots.map(s=>s.k),TY={'class feat':'class','ancestry feat':'anc','skill feat':'skill','general feat':'gen'};const own0=[C0.id,A0.id,pbKey(c.heritage)].concat((b.feats||[]).map(f=>(/^(.+) Dedication$/.exec(String(f[0]))||[])[1]).filter(Boolean).map(pbKey));let bgf=!!c.bgFeat,ch=[];
+  (b.feats||[]).forEach(f=>{const nm=String(f[0]||''),ty=pbKey(f[2]),L=Number(f[3])||1;if(!nm||ty==='heritage'||/ heritage$/.test(ty)&&her)return;const it=pbFind(FI,N.feat,nm)||pbTrait(F,nm,own0),n=it?it.n:nm;if(!it)miss.feat.push(nm);if(f[1])ch.push(n+' ('+f[1]+')');
+    const k=(TY[ty]||(pbKey(f[2])===pbKey(b.class)+' feat'?'class':''))+'-'+L;
+    if(f[5]!=='childChoice'&&slots.indexOf(k)>=0&&!c.feats[k]){c.feats[k]=n;if(it)c.featIds[k]=it.id;}
+    else if(c.bgFeat&&pbKey(n)===pbKey(c.bgFeat)&&bgf){bgf=false;}
+    else c.extraFeats.push({l:ty==='awarded feat'?'Granted':ty==='archetype feat'?'Archetype '+L:String(f[2]||'Feat').replace(/ Feat$/,'')+' '+L,n});});
+  if(ch.length)side.push('Feat choices: '+ch.join(', '));
+  /* languages, coin, notes */
+  const fixL=A0.lang.map(pbKey),lang=(b.languages||[]).map(String).filter(l=>l&&!/^none selected$/i.test(l)&&fixL.indexOf(pbKey(l))<0),dl=derive(c).langN;lang.forEach(l=>{if(c.langs.length<dl&&IDX.langs.indexOf(pbKey(l))>=0&&c.langs.indexOf(pbKey(l))<0)c.langs.push(pbKey(l));else c.langOther+=(c.langOther?', ':'')+l;});
+  ['pp','gp','sp','cp'].forEach(k=>{c.coin[k]=Math.max(0,Number((b.money||{})[k])||0);});
+  [['Age',b.age],['Gender',b.gender],['Alignment',b.alignment]].forEach(x=>{if(x[1]&&x[1]!=='Not set'&&!(x[0]==='Alignment'&&x[1]==='N'))side.push(x[0]+': '+x[1]);});
+  [['Rituals',b.rituals],['Resistances',b.resistances]].forEach(x=>{if((x[1]||[]).length)side.push(x[0]+': '+x[1].join(', '));});
+  /* gear */
+  const EI=pbIndex(E),RT=['','striking','greaterstriking','majorstriking'],RS=['','resilient','greaterresilient','majorresilient'],tier=(L,v)=>Math.max(0,L.indexOf(pbKey(v).replace(/[^a-z]/g,'')));
+  const prop=(kind,L)=>(L||[]).map(n=>{const x=pbFind(pbIndex(R.runes[kind]),N.item,n);return x?x.n:String(n);}),own=(it,q,loc)=>{addItem(c,it,false,Math.max(1,Number(q)||1),true);const x=c.items.find(y=>y.id===it.id&&y.n===it.n);if(x)x.loc=loc;return x;};
+  const wm=derive(c);
+  (b.weapons||[]).forEach(w=>{const it=pbFind(EI,N.item,w.name,x=>x.k==='weapon'),t=it?(it.t||[]).slice():[],die=/^d\d+$/.test(w.die||'')?w.die:'',ty=/^[BPS]$/.test(w.damageType||'')?w.damageType:'';let dmg=it&&it.dmg||'';const D=/^(\d+)(d\d+)\s*(.*)$/.exec(dmg);if(D&&die)dmg=D[1]+die+' '+(ty||D[3]);else if(die)dmg='1'+die+(w.damageType?' '+w.damageType:'');
+    const o={n:it?it.n:String(w.display||w.name),cat:it&&it.cat||w.prof||'simple',grp:it&&it.grp||'',abil:'str',rune:clamp(Number(w.pot)||0,0,3),strike:tier(RT,w.str),pr:prop('weapon',w.runes),dmg,tr:t.join(', '),rng:/ - Melee$/.test(w.name||'')?'':it&&it.rng||''};if(/ - Melee$/.test(w.name||'')){o.n+=' (melee)';o.tr='';}
+    if(o.rng||(t.indexOf('finesse')>=0&&wm.m.dex>wm.m.str))o.abil='dex';if(w.mat)side.push(o.n+': made of '+w.mat);if((w.extraDamage||[]).length)side.push(o.n+' extra damage in Pathbuilder: '+w.extraDamage.join(', '));o.want=Number(w.attack);c.weapons.push(o);
+    if(it&&w.prof!=='unarmed'){const x=own(it,w.qty,'held');if(x)x.ru={p:o.rune,s:o.strike,pr:o.pr.slice()};}else if(!it)miss.item.push(w.name);});
+  (b.armor||[]).forEach(a=>{if(/^unarmored$/i.test(a.name||''))return;const sh=a.prof==='shield',ok=x=>x.k===(sh?'shield':'armor')&&!isBard(x),it=pbFind(EI,N.item,a.name,ok)||pbFind(EI,N.item,a.name+' Armor',ok)||pbFind(EI,N.item,a.display,ok);if(!it){miss.item.push(a.name);return;}
+    if(!a.worn){own(it,a.qty,'pack');return;}
+    if(sh){if(!c.shield.n)wearFromList(c,it);const r=(a.runes||[]).map(x=>SHR.findIndex(y=>pbKey('reinforcing ('+y[0]+')')===pbKey(x)||pbKey('reinforcing rune ('+y[0]+')')===pbKey(x))).find(x=>x>0);if(r)c.shield.rf=r;return;}
+    if(!noArmor(c.armor)){own(it,a.qty,'pack');return;}wearFromList(c,it);c.armor.pot=Math.max(c.armor.pot||0,clamp(Number(a.pot)||0,0,3));c.armor.res=Math.max(c.armor.res||0,tier(RS,a.res));{const p=prop('armor',a.runes);if(p.length)c.armor.prn=p;}if(a.mat)side.push(it.n+': made of '+a.mat);});
+  (b.equipment||[]).forEach(e=>{const nm=String(e[0]||''),q=Number(e[1])||1;if(!nm)return;const it=pbFind(EI,N.item,nm);if(!it){miss.item.push(nm);c.items.push({n:nm,q,b:0,k:'',loc:'pack',inv:false,u:''});return;}
+    const per=it.per>1&&/\(\d+/.test(nm)?it.per:1,iv=(it.t||[]).indexOf('invested')>=0&&e.indexOf('Invested')>=0;const x=own(it,q*per,iv?'worn':'pack');if(x&&iv)x.inv=true;});
+  /* skills, then spells */
+  const want=pbSkills(c,b,derive(c),lvl);
+  const SI=pbIndex(S),addSp=(n,rk,foc)=>{const it=pbFind(SI,N.spell,n,x=>foc?x.k==='focus':x.k==='spells')||(foc?pbFind(SI,N.spell,n,x=>x.k==='spells'):null);if(!it){if(!/^not selected|^none/i.test(n))miss.spell.push(n);return;}const r=it.t.indexOf('cantrip')>=0?0:foc?it.rk:Math.max(it.rk,rk);if(!c.spells.some(s=>s.id===it.id&&s.rk===r))c.spells.push({id:it.id,k:it.k,t:it.t,n:it.n,rk:r,tr:it.tr,cast:it.cast,rng:it.rng,area:it.area,tgt:it.tgt,dur:it.dur,sv:it.sv,d:it.d});};
+  const main=[];(b.spellCasters||[]).forEach(s=>{const L=(s.spells||[]).filter(x=>(x.list||[]).length);if(s.innate||s.name==='Eidolon'||/^Caster Arcane Sense$/.test(s.name||'')||s.innate==null&&(s.perDay||[]).every(x=>!x)){if(L.length)side.push((s.name==='Eidolon'?'Eidolon spells: ':'Innate spells ('+s.name+'): ')+L.map(x=>x.list.join(', ')).join(', '));return;}
+    if(/ Font$/.test(s.name||''))return;main.push(s);L.concat(s.prepared||[]).forEach(x=>(x.list||[]).forEach(n=>addSp(String(n),Number(x.spellLevel)||0,false)));});
+  if(main.length){const isC=s=>pbKey(s.name).indexOf(pbKey(b.class))===0;if(!c.cast||(C0.cast>0&&isC(main[0])))c.cast=main[0].ability||c.cast;const dd=derive(c),au=autoSlots(c,dd);
+    for(let r=0;r<=10;r++){const n=main.reduce((t,s)=>t+(Number((s.perDay||[])[r])||0),0);if(n!==(au?au[r]||0:0))c.sp.slots[r]=n;}
+    if(main.length>1&&c.clsId!=='animist')notes.push('You cast spells from more than one source ('+main.map(s=>s.name).join(', ')+'). Hearthbook keeps one casting attribute, so their spells and slots are added together.');}
+  Object.keys(b.focus||{}).forEach(t=>Object.keys(b.focus[t]||{}).forEach(a=>{const f=b.focus[t][a]||{};(f.focusCantrips||[]).concat(f.focusSpells||[]).forEach(n=>addSp(String(n),1,true));if(!c.cast)c.cast=a;}));
+  /* companions */
+  (b.pets||[]).forEach(p=>{const it=p.animal&&AC&&AC.list.find(x=>pbKey(x.n)===pbKey(p.animal));if(!it){c.pets.push(normPet({n:p.name||p.type||'Companion',k:'Animal companion',lvl:String(lvl)}));notes.push('The companion '+(p.name||p.animal||'')+' is not in the companion list, so only its name was imported.');return;}
+    const sp=(p.specializations||[])[0]||'',g=p.incredible?(/savage/i.test(p.incredibleType||'')?'savage':'nimble')+(sp?'+':''):p.mature?'mature':'young';addAnimalCompanion(c,it,lvl,g,sp);const q=c.pets[c.pets.length-1];if(p.name)q.n=String(p.name);
+    const bz=/heavy/i.test(p.armor||'')?'heavy-barding':/light/i.test(p.armor||'')?'light-barding':'';if(bz){const x=E.find(y=>String(y.id).indexOf(bz)===0&&bardFits(y,q));if(x){addItem(c,x,false,1,true);bardOn(c,q,c.items.findIndex(y=>y.id===x.id));}}});
+  (b.familiars||[]).forEach(p=>{const q=normPet({n:p.name||'Familiar',k:'Familiar',lvl:String(lvl)}),L=(DATA.companion&&DATA.companion.familiar)||[];(p.abilities||[]).forEach(a=>{const n=String(a&&a.name||a),f=L.find(x=>pbKey(x.n)===pbKey(n));q.acts.push({n,a:f?costKey(f.a):'p',d:f?f.d:''});});c.pets.push(q);});
+  /* compare with the totals in the file and take over ranks Hearthbook could not derive */
+  let d=derive(c);const P=b.proficiencies||{},rk=k=>Math.min(4,Math.round((Number(P[k])||0)/2)),set=[],diff=[];
+  const PR={per:rk('perception'),fort:rk('fortitude'),ref:rk('reflex'),will:rk('will'),cdc:rk('classDC'),'w.unarmed':rk('unarmed'),'w.simple':rk('simple'),'w.martial':rk('martial'),'w.advanced':rk('advanced'),'a.unarmored':rk('unarmored'),'a.light':rk('light'),'a.medium':rk('medium'),'a.heavy':rk('heavy')};if(main.length)PR.spell=Math.max(rk('castingArcane'),rk('castingDivine'),rk('castingOccult'),rk('castingPrimal'));
+  Object.keys(PR).forEach(k=>{if(d.R[k].rank<PR[k]){c.rankOv[k]=PR[k];set.push([k,d.R[k].rank,PR[k]]);}else if(d.R[k].rank>PR[k])diff.push([k,d.R[k].rank,PR[k]]);});
+  Object.keys(want).forEach(n=>{const r=d.rk[n]||0;if(r<want[n]){c.xrk[n]=(c.xrk[n]||0)+want[n]-r;}});
+  d=derive(c);c.weapons.forEach(w=>{const t=w.want;delete w.want;if(!isFinite(t))return;const at=weaponCalc(c,d,w).atk;if(at!==t){const o=w.abil;w.abil=o==='str'?'dex':'str';if(weaponCalc(c,d,w).atk!==t||w.abil==='dex'&&!w.rng&&w.tr&&!/finesse/.test(w.tr))w.abil=o;}w.wt=t;});
+  {const T=b.attributes||{},hp=(Number(T.ancestryhp)||0)+(Number(T.bonushp)||0)+lvl*((Number(T.classhp)||0)+(Number(T.bonushpPerLevel)||0)+pbMod(b,'con'));if(T.classhp&&hp>d.hp&&d.m.con===pbMod(b,'con')){c.hpBonus=hp-d.hp;notes.push('Added '+c.hpBonus+' extra HP to match Pathbuilder. It stays the same when you level up, so check it then.');}
+   const sp=(Number(T.speed)||0)+(Number(T.speedBonus)||0)-A0.spd,fx=(d.fx['land-speed']||{}).total||0;if(T.speed&&sp>fx){c.speedBonus=sp-fx;notes.push('Added '+c.speedBonus+' feet of Speed to match Pathbuilder.');}}
+  d=derive(c);const cmp=[];A.forEach(a=>{if(d.m[a]!==pbMod(b,a))cmp.push([AS[a],sga(d.m[a]),sga(pbMod(b,a))]);});
+  const ac=(b.acTotal||{}).acTotal;if(ac&&d.acBase!==Number(ac))cmp.push(['AC',d.acBase,ac]);
+  const LB={per:'Perception',fort:'Fortitude',ref:'Reflex',will:'Will',cdc:'Class DC',spell:'Spellcasting','w.unarmed':'Unarmed attacks','w.simple':'Simple weapons','w.martial':'Martial weapons','w.advanced':'Advanced weapons','a.unarmored':'Unarmored defense','a.light':'Light armor','a.medium':'Medium armor','a.heavy':'Heavy armor'};diff.forEach(x=>cmp.push([LB[x[0]],RK[x[1]].toLowerCase(),RK[x[2]].toLowerCase()]));
+  SK.forEach(([n])=>{if((d.rk[n]||0)!==(want[n]||0))cmp.push([n,RK[d.rk[n]||0].toLowerCase(),RK[want[n]||0].toLowerCase()]);});
+  {const T=b.attributes||{},hp=(Number(T.ancestryhp)||0)+(Number(T.bonushp)||0)+lvl*((Number(T.classhp)||0)+(Number(T.bonushpPerLevel)||0)+pbMod(b,'con'));if(T.classhp&&hp!==d.hp)cmp.push(['Hit Points',d.hp,hp]);}
+  c.weapons.forEach(w=>{const t=w.wt;delete w.wt;if(t==null)return;const at=weaponCalc(c,d,w).atk;if(at!==t)cmp.push([w.n+' attack',sga(at),sga(t)]);});
+  if(set.length)notes.push('Taken over from Pathbuilder as fixed ranks: '+set.map(x=>LB[x[0]]+' '+RK[x[2]].toLowerCase()).join(', ')+'. Hearthbook could not work out where they come from, so raise them by hand on the Proficiencies tab when you level up.');
+  [['feat','feat'],['spell','spell'],['item','item']].forEach(x=>{const L=miss[x[0]].filter((n,i,a)=>a.indexOf(n)===i);if(L.length)notes.push('Not found in Hearthbook\'s '+x[1]+' list: '+L.join(', ')+'.'+(x[0]==='spell'?'':' The name'+(L.length>1?'s are':' is')+' kept without rules text.'));});
+  if(side.length)c.notes='From Pathbuilder\n'+side.join('\n');
+  return {c:migrate(c),notes,cmp,set,miss};}
+let IMPREP=null;
+function importReport(){const r=IMPREP;if(!r)return '';return '<section class="card" id="impRep"><h2>Imported from Pathbuilder: '+esc(r.n)+'</h2>'+(r.cmp.length?'<p style="margin-top:0">These numbers differ from the Pathbuilder file. Check them before you play.</p><div class="tw"><table><tr><th>Number</th><th>Hearthbook</th><th>Pathbuilder</th></tr>'+r.cmp.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+esc(x[2])+'</td></tr>').join('')+'</table></div>':'<p style="margin-top:0">Attributes, HP, AC, proficiencies, skills and weapon attacks all match the Pathbuilder file.</p>')+
+  (r.notes.length?'<h3>Worth knowing</h3><ul>'+r.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+'<div class="toolbar"><button class="btn sm primary" data-tab="basics">Open the character</button><button class="btn sm" data-act="imp-ok">Close this</button></div></section>';}
+async function importData(txt){let j;txt=String(txt||'').trim();if(!txt){say('Paste some JSON first.');return;}
+  try{j=JSON.parse(txt);}catch(e){const a=txt.search(/[{[]/),z=Math.max(txt.lastIndexOf('}'),txt.lastIndexOf(']'));try{j=JSON.parse(txt.slice(a,z+1));}catch(x){say('That is not valid JSON. Copy the whole text, from the first { to the last }.');return;}}
+  const arr=Array.isArray(j)?j:(j&&j.chars?j.chars:[j]);let n=0,bad='';IMPREP=null;
+  for(const x of arr){if(!x||typeof x!=='object')continue;
+    if(isPathbuilder(x)){say('Reading the Pathbuilder character…');try{const r=await fromPathbuilder(x);db.chars.push(r.c);db.cur=r.c.id;IMPREP={n:r.c.name,notes:r.notes,cmp:r.cmp};n++;}catch(e){console.warn(e);bad='The Pathbuilder character could not be read ('+e.message+').';}}
+    else if(x.name!==undefined){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;n++;}}
+  if(n)save();renderAll();const m=bad||(n?'Imported '+n+' character'+(n>1?'s':'')+'.':'No character found in this JSON.');say(m);toast(m);const el=$('#impRep');if(el)el.scrollIntoView({block:'center'});}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='rmode')RMODE=e.target.value;});
 $('#pk').addEventListener('input',e=>{if(e.target.id==='pkq'&&PK){PK.q=e.target.value;PK.show=40;pkRender();}});
 $('#pk').addEventListener('change',e=>{const t=e.target;if(!PK||!t.dataset||!t.dataset.pk)return;const k=t.dataset.pk;PK[k]=t.type==='checkbox'?t.checked:t.value;PK.show=40;if(k==='ck'||k==='kind')$('#pkc').innerHTML=pkControls();pkRender();});
@@ -1711,6 +1847,8 @@ document.addEventListener('click',e=>{
   else if(act==='export-pdf'){exportPdf();return;}
   else if(act==='add-cond'){c.cond=(c.cond||[]).concat([{n:'',a:'str',v:1,on:true}]);}
   else if(act==='del-cond'){c.cond.splice(i,1);}
+  else if(act==='xrk-del'){if(c.xrk)delete c.xrk[b.dataset.n];}
+  else if(act==='imp-ok'){IMPREP=null;}
   else if(act==='add-lore'){c.lores=(c.lores||[]).concat(['']);}
   else if(act==='del-lore'){c.lores.splice(i,1);}
   else if(act==='add-xfeat'){c.extraFeats=(c.extraFeats||[]).concat([{l:'',n:''}]);}
@@ -1818,6 +1956,6 @@ function boot(){
     if(!x){toast('That share link is damaged.');return;}if(confirm('Import "'+(x.name||'a character')+'" from this share link?')){const c=migrate(Object.assign(blank(),x,{id:uid()}));db.chars.push(c);db.cur=c.id;save();renderAll();toast('Imported '+(c.name||'character'));}});}}
 need('rules').then(boot).catch(e=>{$('#panel').innerHTML='<div class="card"><h2>The rules data did not load</h2><p>'+esc(e.message)+'</p><p class="muted">Reload the page. If it keeps failing, your network may be blocking the data files.</p></div>';});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
-window.__hb={derive,shieldStats,SHR,weaponCalc,blank,classDefaults,slotsOf,fistOf,focusMax,acCalc,prereqEval,featNames,cur,db:()=>db,DATA,IDX};
+window.__hb={fromPathbuilder,derive,shieldStats,SHR,weaponCalc,blank,classDefaults,slotsOf,fistOf,focusMax,acCalc,prereqEval,featNames,cur,db:()=>db,DATA,IDX};
 })();
 </script>
