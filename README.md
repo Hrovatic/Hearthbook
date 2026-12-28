@@ -62,3 +62,4 @@ Pathfinder is a registered trademark of Paizo Inc.
 - Animal companions can be worked out again for a new level or stage
 - Hover, tap or tab to any trait or condition tag to see what it means
 - Reinforcing runes on shields, with their Hardness and HP caps, including shields that have one built in
+- On phones, swipe left or right to change tabs; the tab bar follows and each tab remembers its scroll position
