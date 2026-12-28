@@ -110,7 +110,7 @@ footer{margin-top:28px;border-top:3px double var(--gold);padding-top:12px;font-s
 .trs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.tr{display:inline-block;max-width:100%}.tr summary{display:inline-block;cursor:pointer;background:var(--trait);color:var(--trait-ink);border:1px solid var(--gold);padding:1px 8px;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;list-style:none}.tr summary::-webkit-details-marker{display:none}.tr[open]{flex:1 1 100%}.tr .desc{background:var(--surface2);border:1px solid var(--line);padding:6px 10px;font-size:.88rem;margin-top:3px}.tr.plain{background:var(--surface2);color:var(--muted);border:1px solid var(--line);padding:1px 8px;font-size:.74rem;text-transform:uppercase}
 .tcond{display:grid;gap:4px;margin:6px 0}.trw{display:grid;gap:10px;margin-top:10px}
 .fxs{display:grid;gap:6px;max-height:420px;overflow:auto}.fxl{align-items:flex-start}
-.runes-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.warn-i{color:var(--warn);font-size:.85rem}
+.runes-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.warn-i{color:var(--warn);font-size:.85rem}.rnrow label{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;font-weight:600}.rnrow select{width:auto}.rnrow>small{flex-basis:100%}
 .pr-ok{color:var(--ok);font-weight:700}.pr-bad{color:var(--bad);font-weight:700}.pr-q{color:var(--muted)}
 .stps{display:flex;flex-wrap:wrap;gap:10px}.stp{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--line);padding:4px 8px;border-radius:6px}.stp b{min-width:1.2em;text-align:center}.slr{margin:6px 0}
 .prow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
@@ -870,11 +870,15 @@ function bardCard(c,p,i){if(!canBard(p)&&!p.bard)return '';const b=p.bard,B=bard
     (b.d?descBlock(itemText(b),b.n):'');}
 /* items keep a copy of their text; show the current text from the data once it is loaded */
 let EQID=null;function itemText(x){const E=DATA.equipment&&DATA.equipment.items;if(!E||!x.id)return x.d;if(!EQID){EQID={};E.forEach(y=>{EQID[y.id]=y;});}const y=EQID[x.id];return y&&y.n===x.n?y.d:x.d;}
+function runeBtns(x,i){const c=cur(),ri=itemRune(x),bt=(wi,o)=>'<button class="btn sm" data-act="rune-on" data-i="'+i+'" data-k="'+ri.kind+'" data-wi="'+wi+'">Put on '+esc(o.n||'weapon')+'</button>';
+  const ok=o=>runeFits(ri,o)&&runeStep(o,ri)&&!(ri.k==='pr'&&isSpecific(o));
+  const h=ri.kind==='weapon'?(c.weapons||[]).map((w,wi)=>takesRunes(w)&&ok(w)?bt(wi,w):'').join(''):!noArmor(c.armor)&&ok(c.armor)?bt(-1,c.armor):'';
+  return h||'<small class="muted">'+(ri.kind==='weapon'?((c.weapons||[]).length?'None of your weapons can use it':'Add a weapon to put it on'):noArmor(c.armor)?'Wear armor to put it on':'Your armor cannot use it')+'</small>';}
 function itemRow(x,i){
   const loc=x.loc||'pack',eq=x.k==='weapon'||x.k==='armor'||x.k==='shield',canInv=!x.t||x.t.indexOf('invested')>=0||x.inv;
   const q=Number(x.q)||0,bk=parseFloat(x.b)||0;
   const meta=[x.l?'Level '+x.l:'',x.k?title(x.k):'',x.pr!=null?money(x.pr/(x.per||1))+' each':'',(x.b!==''&&x.b!=null)?(bk===0?'negligible':bk<1?'Light (L)':bk+' Bulk'):'' ,x.r&&x.r!=='common'?title(x.r):''].filter(Boolean).join(' · ');
-  const act=isBard(x)?(q>0?(cur().pets||[]).map((p,pi)=>canBard(p)?'<button class="btn sm" data-act="bard-on" data-i="'+pi+'" data-j="'+i+'">Put on '+esc(p.n||'companion')+'</button>':'').join(''):''):eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):runeTier(x)&&q>0?'<button class="btn sm" data-act="shield-rune" data-i="'+i+'">Put on shield</button>':'';
+  const act=isBard(x)?(q>0?(cur().pets||[]).map((p,pi)=>canBard(p)?'<button class="btn sm" data-act="bard-on" data-i="'+pi+'" data-j="'+i+'">Put on '+esc(p.n||'companion')+'</button>':'').join(''):''):eq?(x.k==='shield'&&cur().shield.n===x.n?'<button class="btn sm'+(cur().shield.up?' primary':'')+'" data-act="shield-up" aria-pressed="'+(!!cur().shield.up)+'">'+(cur().shield.up?'Lower shield':'Raise shield')+'</button>':'<button class="btn sm" data-act="equip" data-i="'+i+'">'+(x.k==='weapon'?'Add to weapons':x.k==='armor'?'Wear':'Equip shield')+'</button>'):itemRune(x)&&q>0?runeBtns(x,i):runeTier(x)&&q>0?'<button class="btn sm" data-act="shield-rune" data-i="'+i+'">Put on shield</button>':'';
   return '<div class="itm"><div class="itm-h"><div class="nm"><b>'+esc(x.n||'Unnamed item')+'</b>'+(q!==1?' <span class="pill">×'+q+'</span>':'')+(x.inv?' <span class="pill ok">Invested</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+(x.u?'<small class="note-u">'+esc(x.u)+'</small>':'')+'</div>'+
     '<div class="qty"><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="-1" aria-label="One less">−</button><span class="qn">'+q+'</span><button class="btn sm" data-act="item-q" data-i="'+i+'" data-d="1" aria-label="One more">+</button></div>'+
     (act?'<div class="toolbar">'+act+'</div>':'')+'</div>'+
@@ -896,9 +900,54 @@ function wearFromList(c,it){stashWorn(c,it.k);
   const have=(c.items||[]).find(x=>x.k===it.k&&x.n===it.n);if(have)have.loc=it.k==='armor'?'worn':'held';
   else{addItem(c,it,false,1,true);const n=c.items[c.items.length-1];if(n)n.loc=it.k==='armor'?'worn':'held';}}
 
-function runeList(kind,list,path,pot,wi){const L=list||[];const RN=((DATA.rules&&DATA.rules.runes)||{weapon:[],armor:[]})[kind];
-  const chips=L.map((n,j)=>{const r=RN.find(x=>x.n===n);return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div style="margin-top:6px"><button class="btn sm danger" data-act="rune-del" data-k="'+kind+'" data-wi="'+wi+'" data-j="'+j+'">Remove rune</button></div></div></details>';}).join('');
-  return '<div class="runes-row"><span class="tag">'+(kind==='armor'?'Armor property runes':'Property runes')+'</span> '+(chips||'<span class="muted">none</span>')+' <button class="btn sm" data-act="rune-add" data-k="'+kind+'" data-wi="'+wi+'">Add rune</button>'+(L.length>pot?'<span class="warn-i"> You have '+L.length+' property rune(s) but the '+(kind==='weapon'?'potency':'armor potency')+' rune allows '+pot+'.</span>':'')+'</div>';}
+/* weapon and armor runes (GM Core pg. 224-236). Fundamental: name, level, price in cp */
+const FUND={weapon:{p:[['Weapon Potency (+1)',2,3500],['Weapon Potency (+2)',10,93500],['Weapon Potency (+3)',16,893500]],s:[['Striking',4,6500],['Striking (Greater)',12,106500],['Striking (Major)',19,3106500]]},
+  armor:{p:[['Armor Potency (+1)',5,16000],['Armor Potency (+2)',11,106000],['Armor Potency (+3)',18,2056000]],s:[['Resilient',8,34000],['Resilient (Greater)',14,344000],['Resilient (Major)',20,4944000]]}};
+const FTXT={weapon:{p:v=>'+'+v+' item bonus to attack rolls with this weapon, and room for '+v+' property rune'+(v>1?'s':'')+'.',s:v=>'The weapon deals '+(v+1)+' weapon damage dice instead of one.'},
+  armor:{p:v=>'+'+v+' to the armor\'s item bonus to AC, and room for '+v+' property rune'+(v>1?'s':'')+'.',s:v=>'+'+v+' item bonus to Fortitude, Reflex and Will saves.'}};
+const RKEY={weapon:{p:'rune',s:'strike',pr:'pr'},armor:{p:'pot',s:'res',pr:'prn'}};
+const runeObj=(c,kind,wi)=>kind==='weapon'?(c.weapons||[])[wi]:c.armor;
+const noArmor=a=>!a||!(a.n||'').trim()||/^unarmored$/i.test(a.n.trim());
+const runeBase=n=>String(n).replace(/ \([^)]*\)$/,'');
+const WHOU={'melee-weapon':'Melee weapons only','melee-weapon-monk':'Melee monk weapons only','thrown-weapon':'Thrown weapons only','bludgeoning-weapon':'Bludgeoning weapons only','piercing-or-slashing-weapon':'Piercing or slashing weapons only','piercing-or-slashing-melee-weapon':'Piercing or slashing melee weapons only','slashing-melee-weapon':'Slashing melee weapons only','clan-dagger':'Clan daggers only',
+  'light-armor':'Light armor only','heavy-armor':'Heavy armor only','med-heavy-armor':'Medium or heavy armor only','medium-heavy-metal-armor':'Medium or heavy metal armor only','lm-nonmetal-armor':'Light or medium nonmetal armor only','metal-armor':'Metal armor only'};
+function runeInfo(n){for(const kind of ['weapon','armor']){for(const k of ['p','s']){const v=FUND[kind][k].findIndex(x=>x[0]===n);if(v>=0)return {n,kind,k,v:v+1,l:FUND[kind][k][v][1],pr:FUND[kind][k][v][2]};}
+    const r=(((DATA.rules||{}).runes||{})[kind]||[]).find(x=>x.n===n);if(r)return {n,kind,k:'pr',r,l:r.l,pr:r.pr};}return null;}
+const itemRune=x=>x&&(x.t||[]).indexOf('magical')>=0&&!x.dmg&&x.k!=='armor'&&x.k!=='shield'?runeInfo(x.n):null;
+/* specific magic weapons and armor: fundamental runes can change, property runes cannot */
+const isSpecific=o=>{const T=trList(o.tr!=null?o.tr:o.t).map(trSlug);return ['magical','arcane','divine','occult','primal'].some(x=>T.indexOf(x)>=0);};
+const takesRunes=w=>!trList(w.tr).map(trSlug).some(x=>x==='bomb'||x==='consumable');
+function runeFits(ri,o){const u=ri.r&&ri.r.u,k=ri.kind;if(k==='weapon'){if(ri.k==='pr'&&(ri.n==='Holy'&&(o.pr||[]).indexOf('Unholy')>=0||ri.n==='Unholy'&&(o.pr||[]).indexOf('Holy')>=0))return false;if(!u)return true;
+    const T=trList(o.tr).map(trSlug),B=T.map(trBase),ranged=!!o.rng||B.some(x=>x==='ranged'||x==='volley'||x==='propulsive'),dt=(/\d\s*([PSB])\b/.exec(o.dmg||'')||/\d\s*(p|s|b)(?:iercing|lashing|ludgeoning)/i.exec(o.dmg||'')||[])[1];
+    const has=l=>!dt||dt.toUpperCase()===l||B.indexOf('modular')>=0||T.some(x=>x.indexOf('versatile-')===0&&x.slice(10).toUpperCase().indexOf(l)>=0);
+    if(/melee/.test(u)&&ranged)return false;if(/monk/.test(u)&&T.indexOf('monk')<0)return false;if(/thrown/.test(u)&&B.indexOf('thrown')<0)return false;if(/clan-dagger/.test(u)&&!/clan dagger/i.test(o.n||''))return false;
+    if(/bludgeoning/.test(u)&&!has('B'))return false;if(/piercing-or-slashing/.test(u))return has('P')||has('S');if(/slashing/.test(u)&&!has('S'))return false;return true;}
+  if(!u)return true;const cat=o.cat||'';if(u==='light-armor')return cat==='light';if(u==='heavy-armor')return cat==='heavy';if(/^(med-heavy|medium-heavy)/.test(u))return cat==='medium'||cat==='heavy';if(/^lm-/.test(u))return cat==='light'||cat==='medium';if(u==='metal-armor')return cat!=='unarmored';return true;}
+/* what adding this rune would do: null when the item already has it or better, else the lower tier it replaces */
+function runeStep(o,ri){const K=RKEY[ri.kind];if(ri.k!=='pr'){const now=Number(o[K[ri.k]])||0;return now>=ri.v?null:{old:now?FUND[ri.kind][ri.k][now-1][0]:'',cost:ri.pr-(now?FUND[ri.kind][ri.k][now-1][2]:0)};}
+  const same=(o[K.pr]||[]).map(runeInfo).filter(x=>x&&x.k==='pr'&&runeBase(x.n)===runeBase(ri.n));if(!same.length)return {old:'',cost:ri.pr};const top=same.sort((a,b)=>b.l-a.l)[0];return top.l>=ri.l?null:{old:top.n,cost:Math.max(0,ri.pr-top.pr)};}
+function giveRune(c,n){const ri=runeInfo(n);if(!ri)return;const it=((DATA.equipment||{}).items||[]).find(x=>x.n===n)||{n,id:trSlug(n),b:0,k:'equipment',pr:ri.pr,l:ri.l,r:'common',t:['magical'],d:(ri.r&&ri.r.d)||''};addItem(c,it,false,1,true);}
+/* mode: free, buy, or pack (the rune comes from inventory item j and the one it replaces goes back there) */
+function putRune(c,kind,wi,n,mode,j){const o=runeObj(c,kind,wi),ri=runeInfo(n);if(!o||!ri)return false;const st=runeStep(o,ri),K=RKEY[kind],nm=o.n||(kind==='weapon'?'the weapon':'the armor');
+  if(!st){toast(nm+' already has '+(ri.k==='pr'?'that rune':'a rune that is just as good')+' or a better one.');return false;}
+  if(mode==='buy'){const have=coinCp(c.coin);if(have<st.cost){toast('Not enough coin: '+money(st.cost)+' needed, you have '+money(have)+'.');return false;}setCoins(c,have-st.cost);}
+  if(mode==='pack'){const x=c.items[j];if(!x||!(Number(x.q)>0))return false;if(Number(x.q)>1)x.q=Number(x.q)-1;else c.items.splice(j,1);}
+  if(ri.k!=='pr')o[K[ri.k]]=ri.v;else o[K.pr]=(o[K.pr]||[]).filter(x=>x!==st.old).concat([n]);
+  if(mode==='pack'&&st.old)giveRune(c,st.old);
+  save();toast(n+' is now on '+nm+(mode==='buy'?' for '+money(st.cost):'')+'.'+(mode==='pack'&&st.old?' '+st.old+' went to your pack.':''));return true;}
+function stripRunes(c,kind,wi){const o=runeObj(c,kind,wi),K=RKEY[kind];if(!o)return;const out=[];['p','s'].forEach(k=>{const v=Number(o[K[k]])||0;if(v){out.push(FUND[kind][k][v-1][0]);o[K[k]]=0;}});
+  if(!isSpecific(o)){o[K.pr]=(o[K.pr]||[]).filter(n=>{if(runeInfo(n)){out.push(n);return false;}return true;});}
+  out.forEach(n=>giveRune(c,n));save();toast(out.length?out.length+' rune'+(out.length>1?'s':'')+' moved to your pack.':'There are no runes to take off.');}
+/* a weapon's runes are remembered on its inventory entry when it leaves the weapon list */
+function keepRunes(c,w){const it=w&&(c.items||[]).find(x=>x.k==='weapon'&&x.n===w.n);if(it)it.ru={p:Number(w.rune)||0,s:Number(w.strike)||0,pr:(w.pr||[]).slice()};}
+const runeTitle=(kind,o)=>{const K=RKEY[kind],p=Number(o[K.p])||0,s=Number(o[K.s])||0;return [p?'+'+p:'',s?(kind==='weapon'?['','striking','greater striking','major striking']:['','resilient','greater resilient','major resilient'])[s]:''].filter(Boolean).join(' ');};
+function runeRow(kind,o,path,wi){if(kind==='armor'&&noArmor(o)&&!Number(o.pot)&&!Number(o.res)&&!(o.prn||[]).length)return '<div class="runes-row"><span class="tag">Armor runes</span> <span class="muted">Wear armor or explorer\'s clothing to put runes on it.</span></div>';if(kind==='weapon'&&!takesRunes(o))return '';
+  const K=RKEY[kind],L=o[K.pr]||[],pot=Number(o[K.p])||0,sp=isSpecific(o),dat=' data-k="'+kind+'" data-wi="'+wi+'"',nm=kind==='weapon'?'Striking':'Resilient',any=pot||Number(o[K.s])||L.length;
+  const chips=L.map((n,j)=>{const ri=runeInfo(n),r=ri&&ri.r;return '<details class="tr"><summary>'+esc(n)+(r&&r.x?' · '+esc(r.x):'')+'</summary><div class="desc">'+esc(r?r.d:'Custom rune')+'<div class="toolbar" style="margin-top:6px">'+(ri&&!sp?'<button class="btn sm" data-act="rune-off"'+dat+' data-j="'+j+'">Move to pack</button>':'')+'<button class="btn sm danger" data-act="rune-del"'+dat+' data-j="'+j+'">Delete rune</button></div></div></details>';}).join('');
+  const free=Math.max(0,pot-L.length);
+  return '<div class="runes-row rnrow"><span class="tag">'+(kind==='weapon'?'Runes':'Armor runes')+'</span><label>Potency '+sel(path+'.'+K.p,[[0,'None'],[1,'+1'],[2,'+2'],[3,'+3']],pot,'data-t="n" data-r="1"')+'</label><label>'+nm+' '+sel(path+'.'+K.s,[[0,'None'],[1,nm],[2,'Greater'],[3,'Major']],Number(o[K.s])||0,'data-t="n" data-r="1"')+'</label>'+
+    chips+'<button class="btn sm primary" data-act="rune-add"'+dat+'>Add or buy a rune</button>'+(any?'<button class="btn sm" data-act="rune-strip"'+dat+'>Take runes off</button>':'')+
+    '<small class="'+(L.length>pot?'warn-i':'muted')+'">'+(L.length>pot?L.length+' property rune'+(L.length>1?'s':'')+', but '+(pot?'+'+pot+' potency only allows '+pot:'they need a potency rune to work')+'.':sp?'Special magic '+kind+': potency and '+nm.toLowerCase()+' can be upgraded, but it cannot take new property runes.':pot?(free?free+' of '+pot+' property slot'+(pot>1?'s':'')+' free.':(pot>1?'All '+pot+' property slots used.':'Its one property slot is used.')):'A potency rune opens slots for property runes.')+'</small></div>';}
 function builtinRunes(c){const E=(DATA.equipment&&DATA.equipment.items)||null;if(!E||c.ru2===2)return;c.ru2=2;c.ruDone=true;const done=[];fillGroups(c,E);
   const nm=z=>String(z||'').toLowerCase().trim();
   const fill=(o,it,pk,sk,prk)=>{let ch=false;const p=it.ru.p||0,st=it.ru.s||0,r=it.ru.r||0;
@@ -924,11 +973,10 @@ function pGear(c,d){
   traitsReady();
   const wp=(c.weapons||[]).map((w,i)=>{const x=weaponCalc(c,d,w);const ag=/agile/i.test(w.tr||'')?1:0;
     const rb=(lab,m)=>'<button class="btn sm" data-act="roll-atk" data-n="'+esc(w.n||'Weapon')+'" data-b="'+x.atk+'" data-m="'+m+'" data-ag="'+ag+'">'+lab+'</button>';
-    return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b><span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
-     '<details><summary>Edit weapon and runes</summary><div class="rowx">'+fld('Weapon',inp('weapons.'+i+'.n',w.n))+fld('Category',sel('weapons.'+i+'.cat',[['unarmed','Unarmed'],['simple','Simple'],['martial','Martial'],['advanced','Advanced']],w.cat,'data-r="1"'))+
-     fld('Attribute',sel('weapons.'+i+'.abil',[['str','Str'],['dex','Dex']],w.abil||'str','data-r="1"'))+fld('Potency',inp('weapons.'+i+'.rune',w.rune||0,{type:'number',n:1,r:1,min:0,max:3}))+
-     fld('Striking',sel('weapons.'+i+'.strike',[[0,'None'],[1,'Striking'],[2,'Greater'],[3,'Major']],w.strike||0,'data-t="n" data-r="1"'))+
-     fld('Base damage',inp('weapons.'+i+'.dmg',w.dmg,{ph:'1d8 S',r:1}))+fld('Traits',inp('weapons.'+i+'.tr',w.tr,{r:1}))+fld('Weapon group',sel('weapons.'+i+'.grp',[['','Unknown']].concat(WGRP.map(g=>[g,title(g)])),w.grp||''))+'</div>'+runeList('weapon',w.pr,'weapons.'+i,Number(w.rune)||0,i)+'</details>'+
+    return '<div class="wpn"><div class="wh"><b>'+esc(w.n||'Unnamed weapon')+'</b>'+(runeTitle('weapon',w)?'<span class="pill">'+esc(runeTitle('weapon',w))+'</span>':'')+'<span><span class="tag">Attack</span> <b class="big">'+sg(x.atk)+'</b></span><span>'+esc(x.dmg)+'</span></div>'+
+     '<details><summary>Edit weapon</summary><div class="rowx">'+fld('Weapon',inp('weapons.'+i+'.n',w.n))+fld('Category',sel('weapons.'+i+'.cat',[['unarmed','Unarmed'],['simple','Simple'],['martial','Martial'],['advanced','Advanced']],w.cat,'data-r="1"'))+
+     fld('Attribute',sel('weapons.'+i+'.abil',[['str','Str'],['dex','Dex']],w.abil||'str','data-r="1"'))+
+     fld('Base damage',inp('weapons.'+i+'.dmg',w.dmg,{ph:'1d8 S',r:1}))+fld('Traits',inp('weapons.'+i+'.tr',w.tr,{r:1}))+fld('Weapon group',sel('weapons.'+i+'.grp',[['','Unknown']].concat(WGRP.map(g=>[g,title(g)])),w.grp||''))+'</div>'+'</details>'+runeRow('weapon',w,'weapons.'+i,i)+
      '<div class="toolbar" style="margin-top:6px">'+rb('Strike',0)+rb('2nd',1)+rb('3rd',2)+'<button class="btn sm" data-act="roll-dmg" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Damage</button><button class="btn sm" data-act="roll-dmg" data-crit="1" data-n="'+esc(w.n||'Weapon')+'" data-dmg="'+esc(x.dmg)+'">Crit</button><button class="btn sm danger" data-act="del-weapon" data-i="'+i+'">Remove</button></div>'+
      '<div>'+trChips(w.tr)+trCond('weapons.'+i,w.on,w.tr,['sweep','backswing','twin','backstabber','parry'])+(x.nt&&x.nt.length?'<small class="muted">Applied: '+esc(x.nt.join(', '))+'</small>':'')+'</div></div>';}).join('');
   const q=GF.trim().toLowerCase();
@@ -943,18 +991,18 @@ function pGear(c,d){
      fld('Shield',inp('shield.n',c.shield.n)+'<span class="toolbar" style="margin-top:6px"><button class="btn sm primary" data-act="pick-wear" data-kind="shield">Choose from the list</button><button class="btn sm" data-act="clear-shield">Unequip</button></span>')+'</div>'+
      '<div class="sum"><span class="pill">'+esc(ar.cat||'unarmored')+'</span>'+(Number(ar.bonus)?'<span class="pill">+'+Number(ar.bonus)+' AC</span>':'')+(ar.dexCap!==''&&ar.dexCap!=null?'<span class="pill">Dex cap +'+esc(ar.dexCap)+'</span>':'')+(Number(ar.chk)?'<span class="pill">check '+esc(ar.chk)+'</span>':'')+(Number(ar.spd)?'<span class="pill">speed '+esc(ar.spd)+'</span>':'')+(c.shield.n?'<span class="pill">shield +'+esc(c.shield.bonus)+' AC</span>'+(d.sh.max?'<span class="pill">Hardness '+d.sh.hard+'</span><span class="pill">shield HP '+d.sh.max+'</span>':''):'')+'</div>'+
      (c.shield.n?'<div class="toolbar" style="margin:6px 0">'+shieldBtn(c,d)+'<small class="muted">Adds the shield bonus to your AC until you lower it, rest or start a new encounter.</small></div>':'')+
+     '<div class="trw">'+runeRow('armor',ar,'armor',-1)+shieldRuneRow(c,d)+'</div>'+
      '<details><summary>Edit the numbers by hand</summary><div class="grid" style="margin-top:8px">'+
      fld('Category',sel('armor.cat',[['unarmored','Unarmored'],['light','Light'],['medium','Medium'],['heavy','Heavy']],ar.cat,'data-r="1"'))+
-     fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Potency rune',inp('armor.pot',ar.pot||0,{type:'number',n:1,r:1,min:0,max:3}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
-     fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+fld('Resilient rune',sel('armor.res',[[0,'None'],[1,'Resilient (+1 saves)'],[2,'Greater (+2)'],[3,'Major (+3)']],ar.res||0,'data-t="n" data-r="1"'))+
+     fld('Item bonus to AC',inp('armor.bonus',ar.bonus,{type:'number',n:1,r:1}))+fld('Dex cap',inp('armor.dexCap',ar.dexCap,{type:'number',n:1,r:1,ph:'none'}))+
+     fld('Check penalty',inp('armor.chk',ar.chk||0,{type:'number',n:1,r:1}))+fld('Speed penalty',inp('armor.spd',ar.spd||0,{type:'number',n:1,r:1}))+fld('Strength needed (modifier)',inp('armor.str',ar.str,{type:'number',n:1,r:1,ph:'none'}))+
      fld('Shield AC bonus (raised)',inp('shield.bonus',c.shield.bonus,{type:'number',n:1,r:1}))+fld('Hardness without rune',inp('shield.hardness',c.shield.hardness))+fld('Shield HP without rune',inp('shield.hp',c.shield.hp))+
      fld('Armor traits',inp('armor.t',ar.t||'',{ph:'comfort, flexible',r:1}))+fld('Shield traits',inp('shield.t',c.shield.t||'',{ph:'attached-to-shield',r:1}))+'</div></details>'+
-     '<div class="trw">'+runeList('armor',ar.prn,'armor',Number(ar.pot)||0,-1)+shieldRuneRow(c,d)+'</div>'+
-    ((ar.t||c.shield.t)?'<div class="trw">'+(ar.t?'<div><span class="tag">Armor</span>'+trChips(ar.t)+trCond('armor',ar.on,ar.t,['bulwark'])+'</div>':'')+(c.shield.t?'<div><span class="tag">Shield</span>'+trChips(c.shield.t)+'</div>':'')+'</div>':'')+
+         ((ar.t||c.shield.t)?'<div class="trw">'+(ar.t?'<div><span class="tag">Armor</span>'+trChips(ar.t)+trCond('armor',ar.on,ar.t,['bulwark'])+'</div>':'')+(c.shield.t?'<div><span class="tag">Shield</span>'+trChips(c.shield.t)+'</div>':'')+'</div>':'')+
     (trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).length?'<div class="note">Applied automatically from armor traits: '+trList(ar.t).map(trSlug).map(trBase).filter(x=>['flexible','noisy','hindering'].indexOf(x)>=0).map(x=>x==='flexible'?'Flexible (no check penalty on Acrobatics and Athletics)':x==='noisy'?'Noisy (check penalty on Stealth even if your Strength is enough)':'Hindering (-5 Speed, minimum 5)').join('; ')+'.</div>':'')+
     '<div class="note">AC = 10 + Dex (up to the cap) + proficiency + item bonus. '+(ar.str!==''&&ar.str!=null?(d.strMet?'Your Strength meets the armor, so its check penalty is ignored and its Speed penalty is reduced by 5.':'Your Strength is below the armor requirement, so the check penalty and full Speed penalty apply.'):'')+'</div></section>'+
     '<section class="card"><h2>Weapons</h2>'+(d.cls.id==='fighter'&&d.lvl>=5?'<div class="grid">'+fld('Fighter weapon mastery: your weapon group',sel('wgrp',[['','Choose…']].concat(WGRP.map(g=>[g,title(g)])),c.wgrp||''))+'</div>':'')+wp+'<div class="toolbar" style="margin-top:8px"><button class="btn sm" data-act="add-weapon">Add a blank weapon</button><button class="btn sm primary" data-act="pick-item" data-kind="weapon">Browse weapons</button></div>'+
-    '<div class="note">Attack = attribute + proficiency + potency rune. Damage adds Strength for melee and thrown weapons and your weapon specialization'+(d.ws?' (active)':'')+'. Dex is picked for ranged weapons, and for finesse weapons when it beats your Strength; change it under "Edit weapon and runes". The roll buttons apply the multiple attack penalty (−5, or −4 for agile weapons) and your own conditions, but know nothing about your target.</div></section>'+
+    '<div class="note">Attack = attribute + proficiency + potency rune. Damage adds Strength for melee and thrown weapons and your weapon specialization'+(d.ws?' (active)':'')+'. Dex is picked for ranged weapons, and for finesse weapons when it beats your Strength; change it under "Edit weapon". The roll buttons apply the multiple attack penalty (−5, or −4 for agile weapons) and your own conditions, but know nothing about your target.</div></section>'+
     logCard()+
     '<section class="card"><h2>Inventory and shop</h2>'+
     '<div class="sumbar"><div class="stat"><b>'+d.bulk+(d.bulkL?'<small>+'+d.bulkL+'L</small>':'')+'</b><span>Bulk (encumbered above '+d.enc+', max '+d.maxB+')</span></div>'+
@@ -1321,12 +1369,14 @@ function pkControls(){
     h+='<select data-pk="is">'+[['rel','Best match'],['name','Name'],['lvl','Level'],['price','Price']].map(o=>'<option value="'+o[0]+'"'+(PK.is===o[0]?' selected':'')+'>Sort: '+o[1]+'</option>').join('')+'</select>';
     h+='<select data-pk="il"><option value="99">Any level</option>'+[0,1,2,3,5,8,10,15,20].map(n=>'<option value="'+n+'"'+(PK.il===String(n)?' selected':'')+'>Level '+n+' or lower</option>').join('')+'</select>';
   }
+  if(m==='rune')h+='<label class="ck"><input type="checkbox" data-pk="fit"'+(PK.fit!==false?' checked':'')+'> Only runes that fit</label>';
   h+='<label class="ck"><input type="checkbox" data-pk="legacy"'+(PK.legacy?' checked':'')+'> Legacy too</label>';
   return h;}
 function pkFilter(){
   const m=PK.mode,s=PK.spec,q=PK.q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);let src;
   if(m==='feat')src=DATA.feats.feats;else if(m==='spell')src=DATA.spells.spells;else if(m==='item')src=DATA.equipment.items;else if(m==='ability')src=PK.ab==='fam'?DATA.companion.familiar:DATA.companion.actions;else src=DATA.rules.backgrounds;
-  if(m==='rune'){return DATA.rules.runes[PK.spec.kind].filter(r=>(!r.lg||PK.legacy||r.lg===2)&&(!toks.length||toks.every(t=>(r.n+' '+r.t.join(' ')).toLowerCase().indexOf(t)>=0)));}
+  if(m==='rune'){const o=runeObj(cur(),s.kind,s.wi);PK.hid=0;if(!o)return [];const F=['p','s'].reduce((a,k)=>a.concat(FUND[s.kind][k].map((x,i)=>({n:x[0],l:x[1],pr:x[2],t:['magical'],d:FTXT[s.kind][k](i+1),fund:1}))),[]);
+    return F.concat(DATA.rules.runes[s.kind].slice().sort((a,b)=>a.l-b.l||a.n.localeCompare(b.n))).filter(r=>{if(r.lg&&!PK.legacy&&r.lg!==2)return false;if(toks.length&&!toks.every(t=>(r.n+' '+r.t.join(' ')).toLowerCase().indexOf(t)>=0))return false;const ri=runeInfo(r.n);if(!runeStep(o,ri))return false;if(PK.fit!==false&&!runeFits(ri,o)){PK.hid++;return false;}return true;});}
   if(m==='creature'){
     if(PK.ck==='ac'){return DATA.companions.list.filter(e=>!toks.length||toks.every(t=>(e.n+' '+e.t.join(' ')+' '+e.sk).toLowerCase().indexOf(t)>=0));}
     if(PK.ck==='ei'){return DATA.companion.eidolons.filter(e=>!toks.length||toks.every(t=>(e.n+' '+(e.t||'')+' '+(e.tr||'')).toLowerCase().indexOf(t)>=0));}
@@ -1369,7 +1419,8 @@ function pkRow(it,i){
   else if(m==='item'){const st=it.k==='weapon'?(' · '+esc(it.dmg||'')+' '+esc(it.cat||'')+(it.grp?' · '+esc(title(it.grp)):'')):it.k==='armor'?(' · '+esc(it.cat)+' AC +'+it.ac+', Dex cap '+it.dex+', check '+it.chk+', Speed '+it.spd+', Str '+(it.str==null?'-':it.str)):it.k==='shield'?(' · AC +'+it.ac+', Hardness '+it.hard+', HP '+it.hp):'';
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(title(it.k==='equipment'?'gear':it.k))+(it.l?' · Level '+it.l:'')+' · '+money(it.pr/(it.per||1))+(it.per?' each':'')+' · Bulk '+(it.b===0?'-':it.b<1?'L':it.b)+st+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);
     body=descBlock(it.d,it.n);btn=PK.spec.bard!=null?'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Put on</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy and put on</button></div>':PK.spec.wear?'<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>':'<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy</button></div>';}
-  else if(m==='rune'){head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+' · '+money(it.pr)+(it.x?' · extra '+esc(it.x)+' damage':'')+(it.fx?' · '+it.fx.map(e=>sga(e[1])+' '+e[0]).join(', '):'')+'</span> '+lgTag(it)+'<br>'+traitsRow(it.t);body=descBlock(it.d);btn='<button class="btn sm primary" data-pkpick="'+i+'">Add</button>';}
+  else if(m==='rune'){const o=runeObj(cur(),PK.spec.kind,PK.spec.wi),st=runeStep(o,runeInfo(it.n))||{old:'',cost:it.pr};head='<b>'+esc(it.n)+'</b> <span class="muted">Level '+it.l+' · '+money(it.pr)+(it.u&&WHOU[it.u]?' · '+WHOU[it.u]:'')+(it.x?' · extra '+esc(it.x)+' damage':'')+(it.fx?' · '+it.fx.map(e=>sga(e[1])+' '+e[0]).join(', '):'')+'</span> '+lgTag(it)+'<br>'+(it.fund?'<span class="pill">Fundamental rune</span>':traitsRow(it.t))+(st.old?' <small class="muted">Upgrades '+esc(st.old)+', so you only pay the difference.</small>':'');
+    body=it.fund?'<p class="muted" style="margin:4px 0 0">'+esc(it.d)+'</p>':descBlock(it.d);btn='<div class="toolbar"><button class="btn sm" data-pkpick="'+i+'" data-buy="0">Add free</button><button class="btn sm primary" data-pkpick="'+i+'" data-buy="1">Buy for '+money(st.cost)+'</button></div>';}
   else if(m==='creature'&&PK.ck==='ac'){const lv=Number(PK.spec.lvl)||1;
     head='<b>'+esc(it.n)+'</b> <span class="muted">'+esc(it.s)+' · '+esc(it.sz)+' · '+esc(it.sk)+'</span>';body='<details><summary>Stat block</summary>'+acBlock(it)+'</details>';
     btn='<div class="toolbar"><select id="acs'+i+'" aria-label="Stage">'+AC_ST.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select><select id="acp'+i+'" aria-label="Specialization">'+Object.keys(DATA.companions.spec).map(o=>'<option>'+o+'</option>').join('')+'</select><input id="acl'+i+'" type="number" min="1" max="20" value="'+lv+'" style="width:70px" aria-label="Level"><button class="btn sm primary" data-pkpick="'+i+'">Add to companions</button></div><small class="muted">Specialization only counts for the specialized stages.</small>';}
@@ -1383,10 +1434,12 @@ function pkRow(it,i){
   else{head='<b>'+esc(it.n)+'</b> '+lgTag(it)+'<br><small>Boosts: '+it.b.map(x=>x.length>=6?'any':x.map(a=>AS[a]).join(' or ')).join(' and ')+' · '+esc(it.sk.join(' or '))+(it.lore.length?' · '+esc(it.lore.join(', ')):'')+(it.feat?' · '+esc(it.feat):'')+'</small>';
     body=descBlock(it.d,it.n+' background');btn='<button class="btn sm primary" data-pkpick="'+i+'">Choose</button>';}
   return '<div class="prow"><div class="ph"><div>'+head+'</div>'+btn+'</div>'+body+'</div>';}
+function runeNote(){const s=PK.spec,o=runeObj(cur(),s.kind,s.wi);if(!o)return '';const K=RKEY[s.kind],p=Number(o[K.p])||0,n=(o[K.pr]||[]).length;
+  return '<p style="margin:4px 0">Now: <b>'+esc([runeTitle(s.kind,o)].concat(o[K.pr]||[]).filter(Boolean).join(', ')||'no runes')+'</b> · you have '+money(coinCp(cur().coin))+'</p>'+(isSpecific(o)?'<div class="warn">'+esc(o.n)+' is a special magic '+s.kind+'. You can upgrade its fundamental runes, but by the rules it cannot take new property runes. Add one only if your GM allows it.</div>':n>=p?'<div class="note">'+(p?(p>1?'All '+p+' property slots are':'Its one property slot is')+' used. Another property rune needs a stronger potency rune.':'Property runes need a potency rune first.')+'</div>':'');}
 function pkRender(){
   try{PK.d=derive(cur());}catch(e){PK.d=null;}
   const list=pkFilter();PK.list=list;const n=Math.min(list.length,PK.show);
-  $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+(PK.mode==='feat'&&PK.qual&&PK.hid?' · '+PK.hid+' hidden because you do not meet their prerequisites':'')+'</p>'+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
+  $('#pkr').innerHTML='<p class="muted" style="margin:6px 0 0">'+list.length+' match'+(list.length===1?'':'es')+(list.length>n?' (showing '+n+')':'')+(PK.mode==='feat'&&PK.qual&&PK.hid?' · '+PK.hid+' hidden because you do not meet their prerequisites':'')+(PK.mode==='rune'&&PK.hid?' · '+PK.hid+' hidden because they do not fit':'')+'</p>'+(PK.mode==='rune'?runeNote():'')+list.slice(0,n).map(pkRow).join('')+(list.length>n?'<p><button class="btn" data-pkmore="1">Show more</button></p>':'')+(list.length?'':'<p class="muted">Nothing matches. Loosen the filters or turn on Legacy.</p>');}
 function openPk(mode,spec,store,title){
   const defaults={mode,spec,q:'',show:40,legacy:db.legacy,arch:false,lower:true,qual:true,hid:0,gk:'all',ak:'all',trad:spec.trad||'',rank:spec.rank!=null?String(spec.rank):'any',kind:spec.sk||'spells',fc:true,ik:spec.kind||'',il:'99',ir:'',ip:'',is:'rel',ab:spec.ab||'fam',ck:spec.ck||'cr',cmin:-1,cmax:25,cr_:'',cs:'name',list:[]};
   PK=defaults;const el=$('#pk');el.hidden=false;
@@ -1614,7 +1667,7 @@ $('#pk').addEventListener('click',e=>{
   else if(PK.mode==='item'&&s.bard!=null){const p=c.pets[s.bard];if(!p||!addItem(c,it,b.dataset.buy==='1',1,true))return;if(bardOn(c,p,c.items.findIndex(x=>x.id===it.id&&x.n===it.n)))toast((p.n||'Companion')+' is now wearing '+it.n+'.');save();closePk();renderAll();}
   else if(PK.mode==='item'&&s.wear){wearFromList(c,it);save();closePk();renderAll();toast((it.k==='armor'?'Now wearing ':'Now carrying ')+it.n);}
   else if(PK.mode==='item')addItem(c,it,b.dataset.buy==='1');
-  else if(PK.mode==='rune'){if(s.kind==='weapon'){const w=c.weapons[s.wi];if(w){w.pr=(w.pr||[]).concat([it.n]);}}else{c.armor.prn=(c.armor.prn||[]).concat([it.n]);}save();closePk();renderAll();toast('Added '+it.n+' rune');}
+  else if(PK.mode==='rune'){if(putRune(c,s.kind,s.wi,it.n,b.dataset.buy==='1'?'buy':'free')){renderAll();pkRender();}}
   else if(PK.mode==='creature'){if(PK.ck==='ac'){const ii=b.dataset.pkpick;addAnimalCompanion(c,it,Math.max(1,Math.min(20,parseInt(($('#acl'+ii)||{}).value,10)||1)),($('#acs'+ii)||{}).value||'young',($('#acp'+ii)||{}).value||'');}else if(PK.ck==='ei'){const sv=($('#eik'+b.dataset.pkpick)||{}).value||'v0:str',lv=Math.max(1,Math.min(20,parseInt(($('#eil'+b.dataset.pkpick)||{}).value,10)||1)),pr=sv.split(':');addEidolon(c,it,parseInt(pr[0].slice(1),10)||0,pr[1],lv);}else addCreature(c,it);save();closePk();renderAll();toast('Added '+(it.n||'creature')+' to your companions');}
   else if(PK.mode==='ability'){const pp=c.pets[s.pi];if(pp){pp.acts.push({n:it.n,a:costKey(it.a),d:it.d,src:it.id});save();closePk();renderAll();toast('Added '+it.n);}}
   else{c.bgId=it.id;c.bgName=it.n;c.bgSkill=it.sk.length===1?it.sk[0]:(it.sk.indexOf(c.bgSkill)>=0?c.bgSkill:'');c.bgLore=(it.lore[0]||'').replace(/ Lore$/,'');c.bgFeat=it.feat||'';c.bgA=it.b[0]&&it.b[0].length===1?it.b[0][0]:'';c.bgB='';save();closePk();renderAll();}});
@@ -1626,7 +1679,10 @@ document.addEventListener('click',e=>{
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;try{history.replaceState(null,'','#'+tab);}catch(x){}renderAll();return;}
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,c=cur(),i=parseInt(b.dataset.i,10),d=derive(c);
   if(act==='pick-creature'){Promise.all([need('companion'),need('companions')]).then(()=>openPk('creature',{lvl:d.lvl,ck:b.dataset.ck||'cr'},'creatures','Creatures, animal companions and eidolons'));return;}
-  if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Property runes for '+(b.dataset.k==='weapon'?'a weapon':'armor'));return;}
+  if(act==='rune-add'){openPk('rune',{kind:b.dataset.k,wi:Number(b.dataset.wi)},'rules','Runes for '+((runeObj(c,b.dataset.k,Number(b.dataset.wi))||{}).n||'your '+b.dataset.k));return;}
+  if(act==='rune-on'||act==='rune-off'||act==='rune-strip'){const k=b.dataset.k,wi=Number(b.dataset.wi),j=Number(b.dataset.j),x=c.items[Number(b.dataset.i)];
+    const go=()=>{if(act==='rune-on')putRune(c,k,wi,x.n,'pack',c.items.indexOf(x));else if(act==='rune-strip')stripRunes(c,k,wi);else{const o=runeObj(c,k,wi),K=RKEY[k],n=(o[K.pr]||[])[j];if(n){o[K.pr].splice(j,1);giveRune(c,n);save();toast(n+' is in your pack.');}}renderAll();};
+    if(DATA.equipment)go();else need('equipment').then(go,go);return;}
   if(act==='levelup'){openLevelUp();return;}
   if(act==='undo'){histGo(-1);return;}
   if(act==='shield-up'){if(d.sh.broken){toast('The shield is broken. Repair it first.');return;}if(c.shield&&c.shield.n)c.shield.up=!c.shield.up;}
@@ -1689,7 +1745,7 @@ document.addEventListener('click',e=>{
   else if(act==='play-udel'){c.play.uses.splice(i,1);}
   else if(act==='play-rest'){c.shield.up=false;const h=playRest(c,d);toast('Rested: healed '+h+' HP (halve it by hand if you rested badly).');}
   else if(act==='play-enc'){c.shield.up=false;(c.play.uses||[]).forEach(u=>{if(u.per==='enc')u.cur=u.max;});(c.pets||[]).forEach(q=>{q.turn={a:3,r:1};});toast('New encounter: encounter abilities and turn trackers refreshed.');}
-  else if(act==='del-weapon'){c.weapons.splice(i,1);}
+  else if(act==='del-weapon'){keepRunes(c,c.weapons[i]);c.weapons.splice(i,1);}
   else if(act==='add-item'){c.items=(c.items||[]).concat([{n:'',q:1,b:0}]);}
   else if(act==='del-item'){c.items.splice(i,1);}
   else if(act==='clear-armor'){stashWorn(c,'armor');c.armor={n:'Unarmored',cat:'unarmored',bonus:0,pot:0,dexCap:'',chk:0,spd:0,str:'',t:'',on:{}};}
